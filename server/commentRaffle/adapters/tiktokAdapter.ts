@@ -1,7 +1,10 @@
 import type { InspectLinkResult, SocialCommentAdapter, SocialPostMetadata, ValidatedSocialLink } from '../types';
+import { validateSocialUrl } from '../urlValidator';
 
 const TIKTOK_OEMBED_ENDPOINT = 'https://www.tiktok.com/oembed';
 const OEMBED_TIMEOUT_MS = 5000;
+const SHORT_LINK_TIMEOUT_MS = 4000;
+const MAX_REDIRECT_HOPS = 3;
 const MAX_OEMBED_BYTES = 128 * 1024;
 
 function isSafeHttpsUrl(raw: unknown): raw is string {
@@ -12,6 +15,80 @@ function isSafeHttpsUrl(raw: unknown): raw is string {
   } catch {
     return false;
   }
+}
+
+/**
+ * Resolves TikTok mobile short links (vm.tiktok.com, vt.tiktok.com, tiktok.com/t/...)
+ * to canonical tiktok.com/@user/video/ID URLs so public oEmbed works without OAuth/API keys.
+ * Enforces strict SSRF protection: every redirect hop must pass validateSocialUrl for TikTok.
+ */
+export async function resolveTikTokShortLinkSafely(
+  link: ValidatedSocialLink,
+  fetchImpl: typeof fetch = fetch
+): Promise<ValidatedSocialLink> {
+  if (!link.isShortLink) {
+    return link;
+  }
+
+  let currentLink = link;
+  let currentUrl = link.normalizedUrl;
+
+  for (let hop = 0; hop < MAX_REDIRECT_HOPS; hop++) {
+    try {
+      const response = await fetchImpl(currentUrl, {
+        method: 'GET',
+        redirect: 'manual',
+        headers: {
+          Accept: 'text/html,application/xhtml+xml',
+          'User-Agent': 'GIODaSorte/2.0 (TikTok Short Link Resolver)',
+        },
+        signal: AbortSignal.timeout(SHORT_LINK_TIMEOUT_MS),
+      });
+
+      // Immediately cancel body consumption to avoid downloading HTML payloads
+      try {
+        await response.body?.cancel();
+      } catch {
+        // Ignore stream cancel errors
+      }
+
+      if (response.status < 300 || response.status >= 400) {
+        break;
+      }
+
+      const locationHeader = response.headers.get('location');
+      if (!locationHeader || locationHeader.length > 2048) {
+        break;
+      }
+
+      let resolvedTarget: string;
+      try {
+        resolvedTarget = new URL(locationHeader, currentUrl).toString();
+      } catch {
+        break;
+      }
+
+      // Strictly enforce TikTok host allowlist & HTTPS-only validation on EVERY hop
+      const validated = validateSocialUrl(resolvedTarget);
+      if (!validated.ok || validated.link.platform !== 'tiktok') {
+        break;
+      }
+
+      currentLink = {
+        ...validated.link,
+        originalUrl: link.originalUrl,
+      };
+      currentUrl = validated.link.normalizedUrl;
+
+      if (!validated.link.isShortLink) {
+        return currentLink;
+      }
+    } catch {
+      break;
+    }
+  }
+
+  return currentLink;
 }
 
 async function fetchTikTokPublicOEmbed(link: ValidatedSocialLink): Promise<SocialPostMetadata> {
@@ -26,7 +103,7 @@ async function fetchTikTokPublicOEmbed(link: ValidatedSocialLink): Promise<Socia
     checkedAt,
   };
 
-  // Official public oEmbed works on canonical tiktok.com URLs without OAuth or API keys
+  // Official public oEmbed works on canonical tiktok.com URLs without OAuth, API keys or homologação
   const oembedUrl = `${TIKTOK_OEMBED_ENDPOINT}?url=${encodeURIComponent(link.normalizedUrl)}`;
 
   try {
@@ -86,16 +163,17 @@ export const tiktokAdapter: SocialCommentAdapter = {
   platform: 'tiktok',
 
   async inspectLink(link: ValidatedSocialLink): Promise<InspectLinkResult> {
-    const metadata = await fetchTikTokPublicOEmbed(link);
+    const resolvedLink = await resolveTikTokShortLinkSafely(link);
+    const metadata = await fetchTikTokPublicOEmbed(resolvedLink);
 
     return {
-      link,
+      link: resolvedLink,
       metadata,
       collectionStatus: 'unavailable',
       reasonCode: 'TIKTOK_NO_PUBLIC_COMMENT_API',
-      reasonTitle: 'Importação gratuita via publicação (TikTok)',
+      reasonTitle: 'Modo TikTok PRO sem homologação ativo',
       reasonMessage:
-        'Não é possível carregar os comentários automaticamente desta publicação sem autorização da plataforma. Abra a publicação, copie os comentários e importe-os aqui.',
+        'Vídeo validado sem precisar de aprovação de app, OAuth ou chave da API do TikTok. Use o Coletor Rápido do navegador, cole os comentários copiados do vídeo ou envie um arquivo CSV/TXT/JSON abaixo.',
       manualFallbackRecommended: true,
     };
   },

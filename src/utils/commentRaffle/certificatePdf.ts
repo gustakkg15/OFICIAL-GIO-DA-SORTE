@@ -204,19 +204,31 @@ export function buildCommentAuditCertificatePdf(
   doc.setLineWidth(0.4);
   doc.roundedRect(16, cryptoY, W - 32, 56, 2.5, 2.5, 'FD');
 
+  const isLocalDraw = execution.coordinationMode === 'local_webcrypto_browser';
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(124, 160, 255);
-  doc.text('PROVA CRIPTOGRAFICA (BACKEND CSPRNG + SHA-256 COMMIT-REVEAL)', 21, cryptoY + 7);
+  doc.text(
+    isLocalDraw
+      ? 'PROVA CRIPTOGRAFICA (WEB CRYPTO CSPRNG LOCAL + SHA-256 SEM HOMOLOGACAO)'
+      : 'PROVA CRIPTOGRAFICA (BACKEND CSPRNG + SHA-256 COMMIT-REVEAL)',
+    21,
+    cryptoY + 7
+  );
 
   const monoRows: [string, string][] = [
     ['Execution ID', execution.id],
     ['Snapshot ID', execution.snapshotId],
     ['Algoritmo', sanitizePdfText(execution.algorithm)],
-    ['Coordenacao', 'Cloud Firestore Atomic Precondition (exists: false)'],
+    [
+      'Coordenacao',
+      isLocalDraw
+        ? 'Web Crypto CSPRNG Local (Modo Sem Homologacao)'
+        : 'Cloud Firestore Atomic Precondition (exists: false)',
+    ],
     ['Snapshot Hash', execution.snapshotHash],
     ['Commitment Hash', execution.commitmentHash],
-    ['Server Seed', execution.serverSeedRevealed],
+    [isLocalDraw ? 'Seed Revelada' : 'Server Seed', execution.serverSeedRevealed],
     ['Result Hash', execution.resultHash],
   ];
 

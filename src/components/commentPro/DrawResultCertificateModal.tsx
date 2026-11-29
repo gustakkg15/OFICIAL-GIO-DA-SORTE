@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Trophy,
   ShieldCheck,
@@ -9,12 +9,14 @@ import {
   AlertTriangle,
   ExternalLink,
   CheckCircle2,
+  RefreshCw,
 } from 'lucide-react';
 import { Button, Modal } from '../ui';
 import {
   downloadCommentAuditCertificateJson,
   downloadCommentAuditCertificatePdf,
 } from '../../utils/commentRaffle/certificatePdf';
+import { verifyLocalExecutionHashes } from '../../utils/commentRaffle/localDrawEngine';
 import type {
   DrawExecutionRecord,
   VerifyCertificateResponse,
@@ -23,6 +25,8 @@ import type {
 export interface DrawResultCertificateModalProps {
   execution: DrawExecutionRecord | null;
   onClose: () => void;
+  onDrawReserveWinner?: (execution: DrawExecutionRecord) => void;
+  canDrawReserve?: boolean;
 }
 
 function formatPtBr(iso: string): string {
@@ -41,15 +45,24 @@ function formatPtBr(iso: string): string {
 export const DrawResultCertificateModal: React.FC<DrawResultCertificateModalProps> = ({
   execution,
   onClose,
+  onDrawReserveWinner,
+  canDrawReserve = false,
 }) => {
   const [copied, setCopied] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<VerifyCertificateResponse | null>(null);
   const [verifyError, setVerifyError] = useState<string | null>(null);
 
+  useEffect(() => {
+    setVerifyResult(null);
+    setVerifyError(null);
+    setCopied(false);
+  }, [execution?.id]);
+
   if (!execution) return null;
 
   const platformName = execution.platform === 'tiktok' ? 'TikTok' : 'Instagram';
+  const isLocalDraw = execution.coordinationMode === 'local_webcrypto_browser';
 
   const handleCopySummary = async () => {
     const winnersText = execution.winners
@@ -58,12 +71,13 @@ export const DrawResultCertificateModal: React.FC<DrawResultCertificateModalProp
     const summary = [
       `GIO DA SORTE — Certificado de Auditoria (${execution.title})`,
       `Plataforma: ${platformName} | Publicação: ${execution.sourceUrl}`,
+      `Modo: ${isLocalDraw ? 'Modo PRO Local (Sem Homologação · Web Crypto CSPRNG)' : 'Servidor Commit-Reveal (Cloud Firestore)'}`,
       `Origem dos dados: ${execution.dataOriginLabel}`,
       `Executado em: ${formatPtBr(execution.executedAt)}`,
       `Vencedores:\n${winnersText}`,
       `Snapshot Hash (SHA-256): ${execution.snapshotHash}`,
       `Commitment Hash (SHA-256): ${execution.commitmentHash}`,
-      `Server Seed Revelada: ${execution.serverSeedRevealed}`,
+      `${isLocalDraw ? 'Seed Revelada' : 'Server Seed Revelada'}: ${execution.serverSeedRevealed}`,
       `Result Hash (SHA-256): ${execution.resultHash}`,
     ].join('\n');
 
@@ -80,6 +94,12 @@ export const DrawResultCertificateModal: React.FC<DrawResultCertificateModalProp
     setVerifying(true);
     setVerifyError(null);
     try {
+      if (isLocalDraw) {
+        const localCheck = await verifyLocalExecutionHashes(execution);
+        setVerifyResult(localCheck);
+        return;
+      }
+
       const res = await fetch('/api/comment-raffle/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -116,6 +136,16 @@ export const DrawResultCertificateModal: React.FC<DrawResultCertificateModalProp
       maxWidth="3xl"
       footer={
         <>
+          {onDrawReserveWinner && canDrawReserve && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => onDrawReserveWinner(execution)}
+              leftIcon={<RefreshCw className="w-4 h-4" />}
+            >
+              Sortear Reserva
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -205,7 +235,11 @@ export const DrawResultCertificateModal: React.FC<DrawResultCertificateModalProp
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-white">
               <ShieldCheck className="w-4 h-4 text-[#35D07F] shrink-0" aria-hidden="true" />
-              <span>Prova Criptográfica Commit-Reveal (Backend)</span>
+              <span>
+                {isLocalDraw
+                  ? 'Prova Criptográfica Local (Web Crypto CSPRNG · Sem Homologação)'
+                  : 'Prova Criptográfica Commit-Reveal (Backend)'}
+              </span>
             </div>
             <Button
               variant="secondary"
@@ -231,7 +265,7 @@ export const DrawResultCertificateModal: React.FC<DrawResultCertificateModalProp
                 <>
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>
-                    Integridade criptográfica confirmada: Commitment SHA-256 e Result Hash conferem com a Server Seed revelada.
+                    Integridade criptográfica confirmada: Commitment SHA-256 e Result Hash conferem com a seed revelada.
                   </span>
                 </>
               ) : (
@@ -253,12 +287,17 @@ export const DrawResultCertificateModal: React.FC<DrawResultCertificateModalProp
             {[
               ['Execução', execution.id],
               ['Algoritmo', execution.algorithm],
-              ['Coordenação atômica', 'Cloud Firestore Precondition (exists: false)'],
+              [
+                'Coordenação',
+                isLocalDraw
+                  ? 'Web Crypto CSPRNG Local (Sem Homologação / Sem Login)'
+                  : 'Cloud Firestore Precondition (exists: false)',
+              ],
               ['Elegíveis congelados', `${execution.eligibleEntriesCount} entradas · ${execution.uniqueParticipantsCount} participantes`],
               ['Congelado / Executado', `${formatPtBr(execution.frozenAt)} → ${formatPtBr(execution.executedAt)}`],
               ['Snapshot Hash (SHA-256)', execution.snapshotHash],
               ['Commitment Hash (SHA-256)', execution.commitmentHash],
-              ['Server Seed Revelada', execution.serverSeedRevealed],
+              [isLocalDraw ? 'Seed Revelada' : 'Server Seed Revelada', execution.serverSeedRevealed],
               ['Result Hash (SHA-256)', execution.resultHash],
             ].map(([label, value]) => (
               <div

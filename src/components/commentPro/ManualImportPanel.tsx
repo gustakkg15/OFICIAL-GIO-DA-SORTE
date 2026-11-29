@@ -9,10 +9,16 @@ import {
   AlertCircle,
   CheckCircle2,
   ExternalLink,
+  Terminal,
+  Copy,
+  Sparkles,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { Button, Card } from '../ui';
 import {
   parseManualCommentsCsv,
+  parseManualCommentsJson,
   parseManualCommentsText,
   validateManualImportFile,
   normalizeHandle,
@@ -21,6 +27,10 @@ import {
   type ManualImportParseResult,
   type CsvColumnMappingOverride,
 } from '../../utils/commentRaffle/manualImportParser';
+import {
+  TIKTOK_DEMO_COMMENTS_TEXT,
+  TIKTOK_QUICK_CAPTURE_SCRIPT,
+} from '../../utils/commentRaffle/tiktokHelper';
 import { validateTextUploadContent } from '../../utils/security';
 import type { CommentItem, DataOrigin, SupportedPlatform } from '../../utils/commentRaffle/types';
 
@@ -37,14 +47,19 @@ export interface ManualImportPanelProps {
   hasConfirmedComments: boolean;
 }
 
-type ImportMode = 'paste' | 'file';
+type ImportMode = 'tiktok_capture' | 'paste' | 'file';
 
 function getDraftOriginLabel(
-  origin: Extract<DataOrigin, 'manual_paste' | 'manual_csv' | 'manual_txt'>
+  origin: Extract<DataOrigin, 'manual_paste' | 'manual_csv' | 'manual_txt'>,
+  fileKind: 'csv' | 'txt' | 'json' | null
 ): string {
   if (origin === 'manual_csv') return 'Importação Manual — Arquivo CSV';
-  if (origin === 'manual_txt') return 'Importação Manual — Arquivo TXT';
-  return 'Importação Manual — Comentários Colados';
+  if (origin === 'manual_txt') {
+    return fileKind === 'json'
+      ? 'Importação Manual — Arquivo JSON (TikTok/Export)'
+      : 'Importação Manual — Arquivo TXT';
+  }
+  return 'Importação Manual — Comentários do Vídeo';
 }
 
 export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
@@ -54,14 +69,16 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
   onConfirmImport,
   hasConfirmedComments,
 }) => {
-  const [mode, setMode] = useState<ImportMode>('paste');
+  const [mode, setMode] = useState<ImportMode>(platform === 'tiktok' ? 'tiktok_capture' : 'paste');
   const [pasteText, setPasteText] = useState('');
   const [removeDuplicates, setRemoveDuplicates] = useState(true);
   const [rawFileContent, setRawFileContent] = useState('');
-  const [uploadedFileKind, setUploadedFileKind] = useState<'csv' | 'txt' | null>(null);
+  const [uploadedFileKind, setUploadedFileKind] = useState<'csv' | 'txt' | 'json' | null>(null);
   const [uploadedFileName, setUploadedFileName] = useState('');
   const [fileError, setFileError] = useState<string | null>(null);
   const [csvMapping, setCsvMapping] = useState<CsvColumnMappingOverride>({});
+  const [copiedScript, setCopiedScript] = useState(false);
+  const [showScriptCode, setShowScriptCode] = useState(false);
 
   const [previewResult, setPreviewResult] = useState<ManualImportParseResult | null>(null);
   const [workingComments, setWorkingComments] = useState<CommentItem[]>([]);
@@ -79,6 +96,7 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
 
   // Reset import draft when the user switches to a different publication
   useEffect(() => {
+    setMode(platform === 'tiktok' ? 'tiktok_capture' : 'paste');
     setPasteText('');
     setRawFileContent('');
     setUploadedFileKind(null);
@@ -91,9 +109,9 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
     setFileError(null);
   }, [platform, postId]);
 
-  // Parse pasted text into base working list (deduplication runs reactively in useMemo without wiping edits)
+  // Parse pasted text (both in 'paste' and 'tiktok_capture' modes) into base working list
   useEffect(() => {
-    if (mode !== 'paste') return;
+    if (mode !== 'paste' && mode !== 'tiktok_capture') return;
     if (!pasteText.trim()) {
       setPreviewResult(null);
       setWorkingComments([]);
@@ -113,7 +131,7 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
     setFileError(null);
   }, [pasteText, mode, platform, postId]);
 
-  // Parse uploaded CSV/TXT file into base working list whenever file or CSV column mapping changes
+  // Parse uploaded CSV/TXT/JSON file into base working list whenever file or CSV column mapping changes
   useEffect(() => {
     if (mode !== 'file' || !rawFileContent || !uploadedFileKind) return;
     if (uploadedFileKind === 'csv') {
@@ -126,6 +144,16 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
       setPreviewResult(parsed);
       setWorkingComments(parsed.comments);
       setDraftOrigin('manual_csv');
+      setEditingId(null);
+    } else if (uploadedFileKind === 'json') {
+      const parsed = parseManualCommentsJson(rawFileContent, {
+        platform,
+        postId,
+        removeExactDuplicates: false,
+      });
+      setPreviewResult(parsed);
+      setWorkingComments(parsed.comments);
+      setDraftOrigin('manual_txt');
       setEditingId(null);
     } else {
       const parsed = parseManualCommentsText(rawFileContent, {
@@ -169,13 +197,25 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
     };
   }, [draftComments]);
 
+  const handleCopyCaptureScript = async () => {
+    setFileError(null);
+    try {
+      await navigator.clipboard.writeText(TIKTOK_QUICK_CAPTURE_SCRIPT);
+      setCopiedScript(true);
+      window.setTimeout(() => setCopiedScript(false), 2600);
+    } catch {
+      setShowScriptCode(true);
+      setFileError('Copie o código exibido abaixo manualmente e cole no Console do navegador na aba do vídeo do TikTok.');
+    }
+  };
+
   const handlePasteFromClipboard = async () => {
     setFileError(null);
     try {
       if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
         const text = await navigator.clipboard.readText();
         if (!text.trim()) {
-          setFileError('Sua área de transferência está vazia. Copie os comentários da publicação primeiro.');
+          setFileError('Sua área de transferência está vazia. Copie os comentários do vídeo primeiro.');
           return;
         }
         setPasteText(text);
@@ -187,19 +227,26 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
     }
   };
 
+  const handleLoadTikTokExampleComments = () => {
+    setFileError(null);
+    setPasteText(TIKTOK_DEMO_COMMENTS_TEXT);
+  };
+
   const handleFileSelected = async (file: File | undefined) => {
     setFileError(null);
     if (!file) return;
 
     const lowerName = file.name.toLowerCase();
-    const detectedKind: 'csv' | 'txt' | null = lowerName.endsWith('.csv')
+    const detectedKind: 'csv' | 'txt' | 'json' | null = lowerName.endsWith('.csv')
       ? 'csv'
       : lowerName.endsWith('.txt')
       ? 'txt'
+      : lowerName.endsWith('.json')
+      ? 'json'
       : null;
 
     if (!detectedKind) {
-      setFileError('Formato não suportado. Envie um arquivo .CSV ou .TXT.');
+      setFileError('Formato não suportado. Envie um arquivo .CSV, .TXT ou .JSON.');
       return;
     }
 
@@ -290,38 +337,48 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
   const switchMode = (nextMode: ImportMode) => {
     setMode(nextMode);
     setFileError(null);
-    setUploadedFileName('');
-    setUploadedFileKind(null);
-    setRawFileContent('');
-    setPreviewResult(null);
-    setWorkingComments([]);
+    if (nextMode === 'file') {
+      setUploadedFileName('');
+      setUploadedFileKind(null);
+      setRawFileContent('');
+      setPreviewResult(null);
+      setWorkingComments([]);
+    }
     setEditingId(null);
   };
+
+  const importTabs =
+    platform === 'tiktok'
+      ? [
+          { id: 'tiktok_capture' as const, label: 'Coletor Rápido TikTok', icon: Terminal },
+          { id: 'paste' as const, label: 'Colar comentários', icon: ClipboardPaste },
+          { id: 'file' as const, label: 'CSV, TXT ou JSON', icon: Upload },
+        ]
+      : [
+          { id: 'paste' as const, label: 'Colar comentários copiados', icon: ClipboardPaste },
+          { id: 'file' as const, label: 'Enviar CSV, TXT ou JSON', icon: Upload },
+        ];
 
   return (
     <Card padding="md" className="space-y-5 min-w-0">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <h2 className="font-display font-bold text-lg sm:text-xl text-white">
-            2. Importação de comentários
+            2. Importar comentários {platform === 'tiktok' ? 'do vídeo TikTok (Sem Homologação)' : 'da publicação'}
           </h2>
           <p className="text-xs sm:text-sm text-gio-text-secondary">
-            Escolha como trazer os comentários da publicação{' '}
-            {platform === 'tiktok' ? 'do TikTok' : 'do Instagram'}. A origem fica registrada como{' '}
-            <strong className="text-white">Importação Manual</strong>.
+            {platform === 'tiktok'
+              ? 'Capture direto da aba do vídeo no navegador, cole comentários copiados ou envie um arquivo CSV/TXT/JSON — 100% gratuito e sem aprovação de API.'
+              : 'Escolha como trazer os comentários da publicação do Instagram.'}
           </p>
         </div>
 
-        {/* Two clear import alternatives */}
         <div
           role="tablist"
           aria-label="Método de importação de comentários"
           className="inline-flex items-center p-1 rounded-2xl bg-[#050D20]/90 border border-white/10 self-start max-w-full overflow-x-auto"
         >
-          {[
-            { id: 'paste' as const, label: 'Colar comentários copiados', icon: ClipboardPaste },
-            { id: 'file' as const, label: 'Enviar arquivo CSV ou TXT', icon: Upload },
-          ].map((tab) => {
+          {importTabs.map((tab) => {
             const Icon = tab.icon;
             const active = mode === tab.id;
             return (
@@ -357,7 +414,127 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
         <span>Remover automaticamente comentários duplicados idênticos (mesmo @usuário e mesmo texto)</span>
       </label>
 
-      {/* Option 1: Paste Comments (direct copy-paste from Instagram/TikTok or structured text) */}
+      {/* Option A (TikTok): Zero-Homologation Quick-Capture Helper */}
+      {mode === 'tiktok_capture' && platform === 'tiktok' && (
+        <div className="space-y-4">
+          <div className="p-4 rounded-2xl bg-gradient-to-br from-[#08193A] via-[#07132B] to-[#050D20] border border-[#00D2FF]/35 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="text-sm font-bold text-white flex items-center gap-2">
+                  <Terminal className="w-4 h-4 text-[#00D2FF] shrink-0" aria-hidden="true" />
+                  <span>Coletor Rápido TikTok — Zero Homologação & 100% Local</span>
+                </div>
+                <p className="text-xs text-gio-text-secondary leading-relaxed">
+                  Lê apenas os comentários já visíveis na sua aba do TikTok Web e formata tudo em{' '}
+                  <span className="font-mono text-white">@usuario | comentário | curtidas</span>. Não usa senha, não faz login e não envia dados para servidores externos.
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleLoadTikTokExampleComments}
+                leftIcon={<Sparkles className="w-3.5 h-3.5 text-[#FCD34D]" />}
+                className="self-start sm:self-center shrink-0"
+              >
+                Carregar exemplo TikTok
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-[#050D20]/85 border border-white/10 space-y-2">
+                <div className="font-bold text-[#00D2FF]">Passo 1 · Abra o vídeo</div>
+                <p className="text-gio-text-secondary">
+                  Abra o vídeo no TikTok Web e role a barra de comentários até carregar os participantes desejados.
+                </p>
+                <a
+                  href={sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[36px] px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 font-semibold text-white inline-flex items-center gap-1.5 gio-transition"
+                >
+                  <span>Abrir vídeo no TikTok</span>
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                </a>
+              </div>
+
+              <div className="p-3 rounded-xl bg-[#050D20]/85 border border-white/10 space-y-2">
+                <div className="font-bold text-[#00D2FF]">Passo 2 · Copie e rode no Console</div>
+                <p className="text-gio-text-secondary">
+                  Na aba do TikTok, pressione <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-white font-mono">F12</kbd> → aba <strong>Console</strong>, cole o coletor e pressione Enter.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={handleCopyCaptureScript}
+                    leftIcon={copiedScript ? <Check className="w-3.5 h-3.5 text-[#35D07F]" /> : <Copy className="w-3.5 h-3.5" />}
+                  >
+                    {copiedScript ? 'Coletor copiado!' : 'Copiar Coletor Rápido'}
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => setShowScriptCode((v) => !v)}
+                    className="text-[11px] text-[#7CA0FF] hover:text-[#00D2FF] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>{showScriptCode ? 'Ocultar código' : 'Ver código'}</span>
+                    {showScriptCode ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-[#050D20]/85 border border-white/10 space-y-2">
+                <div className="font-bold text-[#35D07F]">Passo 3 · Cole aqui e sorteie</div>
+                <p className="text-gio-text-secondary">
+                  O coletor copia os comentários para sua área de transferência. Volte aqui e clique para colar!
+                </p>
+                <Button
+                  variant="success"
+                  size="sm"
+                  onClick={handlePasteFromClipboard}
+                  leftIcon={<ClipboardPaste className="w-3.5 h-3.5" />}
+                >
+                  Colar comentários capturados
+                </Button>
+              </div>
+            </div>
+
+            {showScriptCode && (
+              <pre className="p-3 rounded-xl bg-[#030814] border border-white/10 text-[11px] text-[#9FB3D1] font-mono overflow-x-auto max-h-44 leading-relaxed">
+                {TIKTOK_QUICK_CAPTURE_SCRIPT}
+              </pre>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="tiktok-captured-comments" className="block text-xs font-semibold text-gio-text-secondary">
+              Área de colagem dos comentários capturados do TikTok
+            </label>
+            <textarea
+              id="tiktok-captured-comments"
+              rows={5}
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+              placeholder={
+                'Cole aqui o resultado do Coletor Rápido ou copie e cole direto da página do vídeo do TikTok...\nEx.: @ana.carolina | Eu quero ganhar! @amigo #sorteio | 24 curtidas'
+              }
+              className="w-full p-4 rounded-2xl bg-[#050D20]/90 border border-[#3875E0]/35 focus:border-[#00D2FF] focus:outline-none text-xs sm:text-sm text-white placeholder:text-gio-text-muted font-mono leading-relaxed resize-y"
+            />
+            {pasteText.trim() && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setPasteText('')}
+                  className="text-xs text-rose-300 hover:text-rose-200 underline cursor-pointer"
+                >
+                  Limpar texto
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Option B: Paste Comments (direct copy-paste from TikTok/Instagram or structured text) */}
       {mode === 'paste' && (
         <div className="space-y-3">
           <div className="p-3.5 rounded-2xl bg-[#050D20]/80 border border-[#3875E0]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
@@ -366,7 +543,7 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
                 Passo a passo rápido ({platform === 'tiktok' ? 'TikTok' : 'Instagram'}):
               </div>
               <p>
-                1. Abra a publicação · 2. Selecione e copie os comentários (Ctrl+C) · 3. Cole abaixo. Limpamos automaticamente datas, selos “Verificado”, botões “Responder” e duplicados.
+                1. Abra a publicação · 2. Selecione e copie os comentários (Ctrl+C) · 3. Cole abaixo. Limpamos automaticamente datas, selos “Verificado”, “Criador”, botões “Responder” e duplicados.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -401,7 +578,7 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
               value={pasteText}
               onChange={(e) => setPasteText(e.target.value)}
               placeholder={
-                'Cole direto da página do Instagram/TikTok ou digite:\n@ana.silva: Quero muito ganhar! @joao @maria\n@lucas.play - Participando do sorteio!\n@beatriz.costa | Eu quero #giodasorte | 24 curtidas'
+                'Cole direto da página do TikTok/Instagram ou digite:\n@ana.silva: Quero muito ganhar! @joao @maria\n@lucas.play - Participando do sorteio!\n@beatriz.costa | Eu quero #giodasorte | 24 curtidas'
               }
               className="w-full p-4 rounded-2xl bg-[#050D20]/90 border border-[#3875E0]/35 focus:border-[#00D2FF] focus:outline-none text-xs sm:text-sm text-white placeholder:text-gio-text-muted font-mono leading-relaxed resize-y"
             />
@@ -414,26 +591,37 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
               <span className="font-mono">@user | texto | curtidas</span> ou{' '}
               <span className="font-mono">@user</span>.
             </span>
-            {pasteText.trim() && (
-              <button
-                type="button"
-                onClick={() => setPasteText('')}
-                className="text-rose-300 hover:text-rose-200 underline cursor-pointer"
-              >
-                Limpar texto
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {platform === 'tiktok' && (
+                <button
+                  type="button"
+                  onClick={handleLoadTikTokExampleComments}
+                  className="text-[#00D2FF] hover:text-white underline cursor-pointer"
+                >
+                  Usar exemplo TikTok
+                </button>
+              )}
+              {pasteText.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setPasteText('')}
+                  className="text-rose-300 hover:text-rose-200 underline cursor-pointer"
+                >
+                  Limpar texto
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      {/* Option 2: Unified File Upload (CSV or TXT) */}
+      {/* Option C: Unified File Upload (CSV, TXT or JSON) */}
       {mode === 'file' && (
         <div className="space-y-3">
           <input
             ref={fileInputRef}
             type="file"
-            accept=".csv,.txt,text/csv,text/plain"
+            accept=".csv,.txt,.json,text/csv,text/plain,application/json"
             onChange={(e) => {
               handleFileSelected(e.target.files?.[0]);
               e.target.value = '';
@@ -453,10 +641,12 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
               <div className="text-sm font-bold text-white">
                 {uploadedFileName
                   ? `Arquivo carregado: ${uploadedFileName}`
-                  : 'Selecionar arquivo .CSV ou .TXT'}
+                  : 'Selecionar arquivo .CSV, .TXT ou .JSON'}
               </div>
-              <p className="text-xs text-gio-text-secondary max-w-md">
-                Aceita planilhas <strong className="text-white">.CSV</strong> (vírgula, ponto e vírgula ou tabulação com detecção automática de colunas) e arquivos de texto{' '}
+              <p className="text-xs text-gio-text-secondary max-w-lg">
+                Compatível com planilhas <strong className="text-white">.CSV</strong> (incluindo colunas{' '}
+                <span className="font-mono">unique_id</span> / <span className="font-mono">digg_count</span>),{' '}
+                <strong className="text-white">.JSON</strong> de exportadores gratuitos do TikTok e arquivos{' '}
                 <strong className="text-white">.TXT</strong> (máx. 2 MB).
               </p>
             </div>
@@ -568,7 +758,7 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
                 )}
               </div>
               <div className="text-[11px] text-gio-text-muted">
-                Origem registrada: <strong className="text-white/90">{getDraftOriginLabel(draftOrigin)}</strong>
+                Origem registrada: <strong className="text-white/90">{getDraftOriginLabel(draftOrigin, uploadedFileKind)}</strong>
                 {hasUnconfirmedChanges && (
                   <span className="ml-2 text-amber-300 font-semibold">
                     · Alterações pendentes — clique em Atualizar lista de participantes
@@ -693,7 +883,7 @@ export const ManualImportPanel: React.FC<ManualImportPanelProps> = ({
             </div>
           ) : (
             <p className="text-xs text-amber-300">
-              Nenhum comentário válido foi identificado. Revise o formato do texto ou o mapeamento de colunas.
+              Nenhum comentário válido foi identificado. Revise o formato do texto ou o arquivo enviado.
             </p>
           )}
         </div>

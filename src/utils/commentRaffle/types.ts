@@ -148,8 +148,8 @@ export interface DrawExecutionRecord {
   dataOriginLabel: string;
   dataAuthenticityDisclaimer: string;
   algorithm: string;
-  coordinationMode: 'firestore_atomic_precondition';
-  sealKeyMode: 'env_shared_secret' | 'dev_ephemeral_only';
+  coordinationMode: 'firestore_atomic_precondition' | 'local_webcrypto_browser';
+  sealKeyMode: 'env_shared_secret' | 'dev_ephemeral_only' | 'local_browser_ephemeral';
   snapshotHash: string;
   commitmentHash: string;
   serverSeedRevealed: string;

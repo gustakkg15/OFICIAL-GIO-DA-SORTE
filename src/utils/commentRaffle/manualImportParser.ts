@@ -41,6 +41,9 @@ const HANDLE_HEADERS = new Set([
   'usuario',
   'username',
   'user',
+  'unique_id',
+  'uniqueid',
+  'user_handle',
   'author_handle',
   'author',
   'perfil',
@@ -67,6 +70,7 @@ const COMMENT_HEADERS = new Set([
   'comment',
   'comentario',
   'comentarios',
+  'comment_text',
   'text',
   'texto',
   'mensagem',
@@ -82,6 +86,8 @@ const LIKES_HEADERS = new Set([
   'like',
   'likes_count',
   'likescount',
+  'digg_count',
+  'diggcount',
   'curtida',
   'hearts',
   'coracoes',
@@ -252,7 +258,7 @@ export function deduplicateComments(
 
 export function validateManualImportFile(
   file: { name: string; size: number },
-  expectedExt: 'csv' | 'txt'
+  expectedExt: 'csv' | 'txt' | 'json'
 ): { ok: true } | { ok: false; error: string } {
   const lower = (file.name || '').toLowerCase().trim();
   if (!lower.endsWith(`.${expectedExt}`)) {
@@ -268,6 +274,193 @@ export function validateManualImportFile(
     return { ok: false, error: 'O arquivo ultrapassa o limite seguro de 2 MB.' };
   }
   return { ok: true };
+}
+
+function readStringProp(obj: Record<string, unknown>, keys: readonly string[]): string {
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(obj, key)) continue;
+    const val = obj[key];
+    if (typeof val === 'string' && val.trim()) {
+      return val.trim();
+    }
+  }
+  return '';
+}
+
+function readLikesProp(obj: Record<string, unknown>, keys: readonly string[]): number | undefined {
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(obj, key)) continue;
+    const val = obj[key];
+    if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+      return Math.min(1_000_000_000, Math.floor(val));
+    }
+    if (typeof val === 'string' && val.trim()) {
+      const parsed = parseOptionalLikes(val);
+      if (parsed !== undefined) return parsed;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Parses TikTok / Instagram comment exports in JSON format (root array or `{ comments / data / items: [...] }`).
+ * Recognizes common TikTok exporter schemas (`unique_id`, `user.unique_id`, `nickname`, `text`, `digg_count`)
+ * without requiring any API key or platform homologação.
+ */
+export function parseManualCommentsJson(
+  rawJson: string,
+  context: {
+    platform: SupportedPlatform;
+    postId: string;
+    removeExactDuplicates?: boolean;
+  }
+): ManualImportParseResult {
+  const clean = rawJson.replace(/^\uFEFF/, '').trim();
+  if (!clean) {
+    return {
+      comments: [],
+      totalLinesRead: 0,
+      duplicateRemovedCount: 0,
+      skippedLines: [],
+      truncated: false,
+    };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(clean);
+  } catch {
+    return {
+      comments: [],
+      totalLinesRead: 1,
+      duplicateRemovedCount: 0,
+      skippedLines: [
+        {
+          lineNumber: 1,
+          raw: clean.slice(0, 120),
+          reason: 'Arquivo JSON inválido ou malformado.',
+        },
+      ],
+      truncated: false,
+    };
+  }
+
+  let items: unknown[] = [];
+  if (Array.isArray(parsed)) {
+    items = parsed;
+  } else if (parsed && typeof parsed === 'object') {
+    const record = parsed as Record<string, unknown>;
+    const listCandidate =
+      (Array.isArray(record.comments) && record.comments) ||
+      (Array.isArray(record.data) && record.data) ||
+      (Array.isArray(record.items) && record.items) ||
+      (Array.isArray(record.list) && record.list);
+    if (listCandidate) {
+      items = listCandidate;
+    }
+  }
+
+  if (items.length === 0) {
+    return {
+      comments: [],
+      totalLinesRead: 1,
+      duplicateRemovedCount: 0,
+      skippedLines: [
+        {
+          lineNumber: 1,
+          raw: clean.slice(0, 120),
+          reason: 'Nenhuma lista de comentários encontrada no JSON (esperado um array ou objeto com "comments").',
+        },
+      ],
+      truncated: false,
+    };
+  }
+
+  const rawComments: CommentItem[] = [];
+  const skippedLines: ManualSkippedLine[] = [];
+  let truncated = false;
+  const removeDuplicates = context.removeExactDuplicates ?? true;
+
+  for (let i = 0; i < items.length; i++) {
+    if (rawComments.length >= MAX_MANUAL_COMMENTS) {
+      truncated = true;
+      break;
+    }
+
+    const entry = items[i];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      skippedLines.push({
+        lineNumber: i + 1,
+        raw: String(entry ?? '').slice(0, 120),
+        reason: 'Item JSON não é um objeto de comentário válido.',
+      });
+      continue;
+    }
+
+    const obj = entry as Record<string, unknown>;
+    const nestedUser =
+      obj.user && typeof obj.user === 'object' && !Array.isArray(obj.user)
+        ? (obj.user as Record<string, unknown>)
+        : obj.author && typeof obj.author === 'object' && !Array.isArray(obj.author)
+        ? (obj.author as Record<string, unknown>)
+        : null;
+
+    const rawHandle =
+      readStringProp(obj, ['unique_id', 'uniqueId', 'handle', 'username', 'user', 'author_handle', 'author', 'arroba']) ||
+      (nestedUser ? readStringProp(nestedUser, ['unique_id', 'uniqueId', 'username', 'handle', 'sec_uid']) : '');
+
+    const rawName =
+      readStringProp(obj, ['nickname', 'displayName', 'display_name', 'name', 'nome', 'author_name']) ||
+      (nestedUser ? readStringProp(nestedUser, ['nickname', 'displayName', 'display_name', 'name']) : '');
+
+    const rawText = cleanText(
+      readStringProp(obj, ['text', 'comment', 'comment_text', 'comentario', 'content', 'message', 'body']),
+      600
+    );
+
+    const likesCount = readLikesProp(obj, ['digg_count', 'diggCount', 'likes', 'likesCount', 'likes_count', 'curtidas']);
+    const rawAvatar =
+      readStringProp(obj, ['avatar', 'avatar_url', 'avatarUrl', 'photo_url']) ||
+      (nestedUser ? readStringProp(nestedUser, ['avatar_url', 'avatarUrl', 'avatar']) : '');
+    const safeAvatar =
+      rawAvatar && rawAvatar.startsWith('https://') && isSafeImageUrl(rawAvatar)
+        ? rawAvatar
+        : undefined;
+
+    const handleSource = rawHandle || rawName;
+    const { handle, participantKey } = normalizeHandle(handleSource);
+    if (!handle || !participantKey) {
+      skippedLines.push({
+        lineNumber: i + 1,
+        raw: JSON.stringify(obj).slice(0, 120),
+        reason: 'Item JSON sem identificador de usuário (@unique_id / username).',
+      });
+      continue;
+    }
+
+    rawComments.push({
+      id: `cmt_json_${i + 1}`,
+      participantKey,
+      handle,
+      displayName: cleanText(rawName, 140) || handle.replace(/^@/, ''),
+      text: rawText,
+      likesCount,
+      avatarUrl: safeAvatar,
+      sourcePostId: context.postId,
+      sourcePlatform: context.platform,
+      dataOrigin: 'manual_txt',
+    });
+  }
+
+  const { comments, duplicateRemovedCount } = deduplicateComments(rawComments, removeDuplicates);
+
+  return {
+    comments,
+    totalLinesRead: items.length,
+    duplicateRemovedCount,
+    skippedLines,
+    truncated,
+  };
 }
 
 /**

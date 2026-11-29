@@ -9,6 +9,9 @@ import {
   Clock,
   Info,
   RotateCcw,
+  Sparkles,
+  Video,
+  ShieldCheck,
 } from 'lucide-react';
 import { Button, Card } from '../ui';
 import { detectSocialLinkClient } from '../../utils/commentRaffle/linkDetector';
@@ -19,6 +22,7 @@ export interface LinkAndCollectionStepProps {
   onUrlChange: (value: string) => void;
   onInspect: () => void;
   onReset: () => void;
+  onLoadTikTokDemo?: () => void;
   inspecting: boolean;
   progressText: string;
   inspectError: string | null;
@@ -50,6 +54,7 @@ export const LinkAndCollectionStep: React.FC<LinkAndCollectionStepProps> = ({
   onUrlChange,
   onInspect,
   onReset,
+  onLoadTikTokDemo,
   inspecting,
   progressText,
   inspectError,
@@ -72,28 +77,76 @@ export const LinkAndCollectionStep: React.FC<LinkAndCollectionStepProps> = ({
   return (
     <Card variant="highlight" padding="md" className="space-y-5 min-w-0">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-        <div className="space-y-1 min-w-0">
-          <h2 className="font-display font-bold text-lg sm:text-xl text-white">
-            1. Publicação (Instagram ou TikTok)
-          </h2>
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-display font-bold text-lg sm:text-xl text-white">
+              1. Vídeo do TikTok (Sem Homologação) ou Post do Instagram
+            </h2>
+          </div>
           <p className="text-xs sm:text-sm text-gio-text-secondary leading-relaxed">
-            Cole o link de uma publicação do <strong className="text-white">Instagram</strong> ou{' '}
-            <strong className="text-white">TikTok</strong> para validar, abrir o post e importar os comentários gratuitamente.
+            Cole qualquer link público do <strong className="text-white">TikTok</strong> (incluindo links curtos{' '}
+            <span className="font-mono text-white/90">vm.tiktok.com</span> e{' '}
+            <span className="font-mono text-white/90">vt.tiktok.com</span>) ou{' '}
+            <strong className="text-white">Instagram</strong>. Funciona na hora — sem aprovação de app, sem OAuth e sem custo.
           </p>
         </div>
 
-        {inspection && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onReset}
-            leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
-            className="self-start"
-          >
-            Trocar link
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
+          {!inspection && onLoadTikTokDemo && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onLoadTikTokDemo}
+              leftIcon={<Sparkles className="w-3.5 h-3.5 text-[#00D2FF]" />}
+            >
+              Testar TikTok PRO
+            </Button>
+          )}
+          {inspection && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onReset}
+              leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+            >
+              Trocar link
+            </Button>
+          )}
+        </div>
       </div>
+
+      {/* Zero-Homologation TikTok PRO quick capability strip */}
+      {!inspection && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div className="p-3 rounded-2xl bg-[#050D20]/75 border border-[#00D2FF]/25 flex items-start gap-2.5">
+            <Video className="w-4 h-4 text-[#00D2FF] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="font-bold text-white">Qualquer vídeo do TikTok</div>
+              <div className="text-gio-text-secondary">
+                Aceita <span className="font-mono">/@user/video</span>, <span className="font-mono">/photo</span> e links curtos do app.
+              </div>
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-[#050D20]/75 border border-[#3875E0]/30 flex items-start gap-2.5">
+            <ClipboardPaste className="w-4 h-4 text-[#7CA0FF] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="font-bold text-white">3 formas sem homologação</div>
+              <div className="text-gio-text-secondary">
+                Coletor Rápido do navegador, colar comentários ou arquivo CSV / TXT / JSON.
+              </div>
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-[#050D20]/75 border border-[#20C997]/30 flex items-start gap-2.5">
+            <ShieldCheck className="w-4 h-4 text-[#35D07F] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="font-bold text-white">Sorteio PRO instantâneo</div>
+              <div className="text-gio-text-secondary">
+                CSPRNG + hash SHA-256, filtro de @menções, palavra-chave e certificado PDF.
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-3">
         <div className="flex flex-col lg:flex-row gap-3">
@@ -112,7 +165,7 @@ export const LinkAndCollectionStep: React.FC<LinkAndCollectionStepProps> = ({
               spellCheck={false}
               value={urlInput}
               onChange={(e) => onUrlChange(e.target.value)}
-              placeholder="https://www.instagram.com/reel/... ou https://www.tiktok.com/@usuario/video/..."
+              placeholder="https://www.tiktok.com/@usuario/video/... ou https://vm.tiktok.com/..."
               className="w-full min-h-[52px] pl-12 pr-4 py-3 rounded-2xl bg-[#050D20]/90 border border-[#3875E0]/45 focus:border-[#00D2FF] focus:outline-none text-sm sm:text-base text-white placeholder:text-gio-text-muted gio-transition"
             />
           </div>
@@ -125,7 +178,7 @@ export const LinkAndCollectionStep: React.FC<LinkAndCollectionStepProps> = ({
                 rel="noopener noreferrer"
                 className="min-h-[52px] px-5 rounded-2xl bg-[#0B1730] hover:bg-[#13264D] border border-[#3875E0]/50 hover:border-[#00D2FF] text-sm font-semibold text-white inline-flex items-center justify-center gap-2 whitespace-nowrap gio-transition"
               >
-                <span>Abrir publicação</span>
+                <span>Abrir vídeo</span>
                 <ExternalLink className="w-4 h-4 shrink-0 text-[#7CA0FF]" aria-hidden="true" />
               </a>
             )}
@@ -139,7 +192,7 @@ export const LinkAndCollectionStep: React.FC<LinkAndCollectionStepProps> = ({
               leftIcon={!inspecting ? <ClipboardPaste className="w-4 h-4" /> : undefined}
               className="w-full sm:w-auto min-h-[52px] px-7"
             >
-              Importar comentários
+              Validar e importar
             </Button>
           </div>
         </div>
@@ -149,7 +202,9 @@ export const LinkAndCollectionStep: React.FC<LinkAndCollectionStepProps> = ({
           {preview.status === 'valid' && preview.platform && (
             <span className="inline-flex items-center gap-1.5 text-[#35D07F] font-semibold">
               <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-              {preview.platform === 'tiktok' ? 'TikTok identificado' : 'Instagram identificado'}
+              {preview.platform === 'tiktok'
+                ? 'Vídeo do TikTok identificado (Sem Homologação)'
+                : 'Instagram identificado'}
               <span className="text-gio-text-muted font-normal">·</span>
               <span className="font-mono text-gio-text-secondary">ID {preview.postId}</span>
             </span>
@@ -197,10 +252,10 @@ export const LinkAndCollectionStep: React.FC<LinkAndCollectionStepProps> = ({
               <div className="min-w-0 space-y-1.5 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gio-text-secondary">
                   <span className="font-bold text-[#00D2FF]">
-                    {inspection.link.platform === 'tiktok' ? 'TikTok' : 'Instagram'}
+                    {inspection.link.platform === 'tiktok' ? 'TikTok PRO' : 'Instagram'}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono text-white/90">Publicação {inspection.link.postId}</span>
+                  <span className="font-mono text-white/90">Vídeo {inspection.link.postId}</span>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 tabular-nums">
                     <Clock className="w-3.5 h-3.5" aria-hidden="true" />
@@ -234,18 +289,18 @@ export const LinkAndCollectionStep: React.FC<LinkAndCollectionStepProps> = ({
             </div>
 
             <div className="text-xs text-left sm:text-right shrink-0 space-y-0.5">
-              <div className="text-gio-text-muted">Modo de importação</div>
-              <div className="font-bold text-[#00D2FF]">
-                {inspection.collectionStatus === 'complete'
+              <div className="text-gio-text-muted">Modo operacional</div>
+              <div className="font-bold text-[#35D07F]">
+                {inspection.link.platform === 'tiktok'
+                  ? 'TikTok PRO · Sem Homologação'
+                  : inspection.collectionStatus === 'complete'
                   ? 'Coleta oficial completa'
-                  : inspection.collectionStatus === 'partial'
-                  ? 'Coleta parcial'
                   : 'Importação gratuita via publicação'}
               </div>
             </div>
           </div>
 
-          {/* Transparent Platform Guidance Notice (calm informative styling, never alarming) */}
+          {/* Transparent Platform Guidance Notice */}
           <div className="p-4 rounded-2xl bg-[#081633]/85 border border-[#3875E0]/45 flex items-start gap-3">
             <Info className="w-4 h-4 text-[#00D2FF] shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-1 text-xs sm:text-sm min-w-0">
