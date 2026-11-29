@@ -1,5 +1,3 @@
-import { readSheet } from 'read-excel-file/universal';
-import writeXlsxFile from 'write-excel-file/universal';
 import { Participant, RaffleSettings, Winner } from '../types';
 import {
   DEFAULT_SETTINGS,
@@ -218,6 +216,7 @@ export async function parseExcelBuffer(
     );
   }
 
+  const { readSheet } = await import('read-excel-file/universal');
   const rows = await readSheet(bytes, 1);
   if (!rows || rows.length === 0) return [];
 
@@ -285,6 +284,7 @@ export async function generateSampleExcelBlob(): Promise<Blob> {
     [{ type: String, value: 'Juliana Costa' }, { type: Number, value: 100 }],
     [{ type: String, value: 'Pedro Henrique' }, { type: Number, value: 100 }],
   ];
+  const { default: writeXlsxFile } = await import('write-excel-file/universal');
   return writeXlsxFile(sheetData, { sheet: 'Participantes' }).toBlob();
 }
 

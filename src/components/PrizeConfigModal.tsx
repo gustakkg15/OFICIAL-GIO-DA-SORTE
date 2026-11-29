@@ -247,7 +247,7 @@ export const PrizeConfigModal: React.FC<PrizeConfigModalProps> = ({
           value={prizeName}
           onChange={(e) => setPrizeName(e.target.value)}
           placeholder="Ex: Smartphone Galaxy, Pix R$ 100, Kit Gamer..."
-          className="w-full min-h-[46px] bg-gio-bg-deep border border-gio-border-strong rounded-xl px-4 py-3 text-base text-gio-text-primary font-bold focus:outline-none focus:border-[#7CA0FF] placeholder:text-gio-text-muted"
+          className="w-full min-h-[46px] bg-gio-bg-deep border border-gio-border-strong rounded-xl px-4 py-3 text-base text-gio-text-primary font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]/65 focus:border-[#7CA0FF] placeholder:text-gio-text-muted gio-transition"
         />
 
         {/* Quick Suggestions */}
@@ -258,7 +258,7 @@ export const PrizeConfigModal: React.FC<PrizeConfigModalProps> = ({
               key={sug}
               type="button"
               onClick={() => setPrizeName(sug)}
-              className="min-h-[34px] text-xs px-2.5 py-1 rounded-lg bg-gio-surface-elevated hover:bg-[#0131CD]/20 text-gio-text-secondary hover:text-[#93B4FF] border border-gio-border hover:border-[#0131CD]/40 transition cursor-pointer font-medium"
+              className="min-h-[38px] text-xs px-3 py-1.5 rounded-lg bg-gio-surface-elevated hover:bg-[#0131CD]/20 text-gio-text-secondary hover:text-[#93B4FF] border border-gio-border hover:border-[#0131CD]/40 gio-transition active:scale-[0.97] cursor-pointer font-medium"
             >
               {sug}
             </button>

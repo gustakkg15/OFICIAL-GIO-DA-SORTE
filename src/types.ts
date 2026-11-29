@@ -47,6 +47,8 @@ export interface RaffleSettings {
   raffleTitle?: string; // Título do sorteio atual
   prizeName?: string; // Nome do prêmio principal do sorteio
   prizeImage?: string; // Imagem/foto do prêmio (URL ou base64 data)
+  autoSequentialPrizes?: boolean; // Sortear prêmios automaticamente em sequência (Modo Drum)
+  sequentialPrizeDelayMs?: number; // Atraso em ms entre sorteios sequenciais automáticos
 }
 
 export interface PublicRaffle {
@@ -123,4 +125,28 @@ export interface RaffleWorkspace {
 }
 
 export type MesaViewMode = 'single' | 'multi';
+
+export interface SequentialRunContext {
+  currentStep: number;       // 1-indexed position in queue (0 if current prize is outside queue)
+  totalPrizes: number;
+  currentIndex: number;      // 0-indexed position in queue (-1 if outside queue)
+  currentPrizeName: string;
+  upcomingPrizeName?: string;
+  delayMs: number;
+  prizes: PrizeTier[];
+}
+
+export interface SequentialTransitionState {
+  status: 'countdown' | 'completed';
+  totalPrizes: number;
+  completedStep: number;
+  nextStep?: number;
+  completedPrizeName: string;
+  nextPrizeName?: string;
+  nextPrizeIndex?: number;
+  delayMs: number;
+  remainingMs: number;
+  startedAt: number;
+  prizes: PrizeTier[];
+}
 

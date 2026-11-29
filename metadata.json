@@ -1,6 +1,6 @@
 {
-  "name": "GIO DA SORTE ",
-  "description": "Sistema de sorteio proporcional por moedas e bilhetes da sorte com animações, efeitos sonoros, busca e modo apresentação.",
+  "name": "GIO DA SORTE",
+  "description": "Plataforma oficial GIO DA SORTE de sorteios por comentários, moedas e bilhetes com auditoria criptográfica SHA-256.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

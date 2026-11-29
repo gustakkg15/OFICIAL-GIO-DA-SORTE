@@ -1,10 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { OverlayPortal } from './ui/OverlayPortal';
 import { X, Crown, Sparkles, Play, Gift, Volume2, VolumeX, ShieldCheck } from 'lucide-react';
-import { ComputedRaffle, RaffleSettings, Winner } from '../types';
+import {
+  ComputedRaffle,
+  RaffleSettings,
+  SequentialRunContext,
+  SequentialTransitionState,
+  Winner,
+} from '../types';
 import { GioBrandLogo } from './ui/GioBrandLogo';
 import { getDynamicTicketFontClass } from '../utils/ticketSizing';
 import { triggerHaptic } from '../utils/haptics';
+import {
+  SequentialSpinIndicator,
+  SequentialTransitionBanner,
+} from './SequentialTransitionBanner';
 
 interface PresentationModalProps {
   isOpen: boolean;
@@ -14,6 +24,10 @@ interface PresentationModalProps {
   latestWinner: Winner | null;
   currentDisplayNumber: number | string;
   isDrawing: boolean;
+  sequentialContext?: SequentialRunContext | null;
+  sequentialTransition?: SequentialTransitionState | null;
+  onSkipSequentialDelay?: () => void;
+  onCancelSequential?: () => void;
   onDraw: () => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
@@ -27,6 +41,10 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
   latestWinner,
   currentDisplayNumber,
   isDrawing,
+  sequentialContext,
+  sequentialTransition,
+  onSkipSequentialDelay,
+  onCancelSequential,
   onDraw,
   soundEnabled,
   onToggleSound,
@@ -37,6 +55,8 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
     setPrizeImgFailed(false);
   }, [settings.prizeImage]);
 
+  const isCountingDown = sequentialTransition?.status === 'countdown';
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -45,18 +65,22 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
         onClose();
       } else if (e.code === 'Space' && !isDrawing && computed.eligibleTickets.length > 0) {
         e.preventDefault();
-        onDraw();
+        if (isCountingDown && onSkipSequentialDelay) {
+          onSkipSequentialDelay();
+        } else {
+          onDraw();
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isDrawing, computed.eligibleTickets.length, onClose, onDraw]);
+  }, [isOpen, isDrawing, isCountingDown, computed.eligibleTickets.length, onClose, onDraw, onSkipSequentialDelay]);
 
   if (!isOpen) return null;
 
   const eligibleCount = computed.eligibleTickets.length;
-  const canDraw = eligibleCount > 0 && !isDrawing;
+  const canDraw = eligibleCount > 0 && !isDrawing && !isCountingDown;
   const showWinner = Boolean(latestWinner && !isDrawing);
 
   return (
@@ -135,6 +159,12 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
             </div>
           )}
 
+          {isDrawing && sequentialContext && (
+            <div className="mt-4 max-w-md mx-auto">
+              <SequentialSpinIndicator context={sequentialContext} compact />
+            </div>
+          )}
+
           {/* Giant Glowing Ticket Capsule */}
           <div className="py-8 sm:py-10 flex flex-col items-center">
             <div className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.22em] text-[#93B4FF] mb-4">
@@ -168,7 +198,7 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
           {/* Winner Details */}
           <div className="pt-2 min-h-[104px] flex flex-col items-center justify-center text-center">
             {isDrawing ? (
-              <div className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[#0866F5]/20 border border-[#7CA0FF]/35 text-white font-bold text-base sm:text-lg animate-pulse">
+              <div className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[#0866F5]/20 border border-[#7CA0FF]/35 text-white font-bold text-base sm:text-lg">
                 <Sparkles className="w-5 h-5 animate-spin text-[#22D3EE] shrink-0" />
                 <span>Embaralhando e sorteando bilhete...</span>
               </div>
@@ -197,6 +227,17 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
               </div>
             )}
           </div>
+
+          {sequentialTransition && !isDrawing && (
+            <div className="mt-5 max-w-md mx-auto">
+              <SequentialTransitionBanner
+                variant="presentation"
+                transition={sequentialTransition}
+                onSkipDelay={onSkipSequentialDelay || (() => {})}
+                onCancel={onCancelSequential || (() => {})}
+              />
+            </div>
+          )}
         </div>
 
         {/* Big Presentation CTA — Strictly Official Cobalt Blue */}

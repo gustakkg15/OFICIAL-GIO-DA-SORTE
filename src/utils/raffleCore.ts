@@ -18,6 +18,8 @@ export const DEFAULT_SETTINGS: RaffleSettings = {
   raffleTitle: 'Sorteio Oficial GIO DA SORTE',
   prizeName: 'Prêmio Principal',
   prizeImage: '',
+  autoSequentialPrizes: false,
+  sequentialPrizeDelayMs: 2500,
   prizes: [
     { id: 'pz1', name: '1º Lugar - Prêmio Principal', rank: 1 },
     { id: 'pz2', name: '2º Lugar - Prêmio Especial', rank: 2 },

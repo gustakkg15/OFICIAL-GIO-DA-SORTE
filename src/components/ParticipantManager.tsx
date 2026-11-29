@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, lazy, Suspense } from 'react';
 import {
   UserPlus,
   FileSpreadsheet,
@@ -27,9 +27,14 @@ import {
 } from '../utils/csvImport';
 import { validateTextUploadContent } from '../utils/security';
 import { playCoinChime } from '../utils/audio';
-import { ParticipantImportModal } from './ParticipantImportModal';
-import { TestParticipantGeneratorModal } from './TestParticipantGeneratorModal';
 import { Alert, Badge, Button, Card } from './ui';
+
+const ParticipantImportModal = lazy(() =>
+  import('./ParticipantImportModal').then((m) => ({ default: m.ParticipantImportModal }))
+);
+const TestParticipantGeneratorModal = lazy(() =>
+  import('./TestParticipantGeneratorModal').then((m) => ({ default: m.TestParticipantGeneratorModal }))
+);
 
 interface ParticipantManagerProps {
   participants: Participant[];
@@ -273,21 +278,21 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
       <Card variant="default" padding="md" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
-            <UserPlus className="w-5 h-5 text-[#7CA0FF]" />
-            <h2 className="font-display font-bold text-lg text-gio-text-primary">
+            <UserPlus className="w-4 h-4 text-[#60A5FA]" />
+            <h2 className="font-display font-bold text-base sm:text-lg text-gio-text-primary">
               Adicionar Participante
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setIsTestGeneratorOpen(true)}
-              className="min-h-[44px] text-xs font-bold px-3.5 py-2 rounded-full bg-[#0866F5]/16 border border-[#7CA0FF]/30 text-[#93B4FF] hover:text-white hover:bg-[#0131CD] gio-transition flex items-center gap-1.5 active:scale-[0.98] cursor-pointer"
+              className="min-h-[36px] text-xs font-medium px-2.5 py-1.5 rounded-lg bg-gio-bg-deep border border-white/[0.08] text-gio-text-secondary hover:text-gio-text-primary hover:border-white/[0.16] gio-transition inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.985] cursor-pointer"
               title="Gerar participantes fictícios para testar o sorteio"
             >
-              <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-              <span>Gerar Teste</span>
+              <FlaskConical className="w-3.5 h-3.5 shrink-0 text-gio-text-muted" aria-hidden="true" />
+              <span>Teste</span>
             </button>
             <button
               type="button"
@@ -295,7 +300,11 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
                 setIsBulkOpen((prev) => !prev);
                 setIsCsvImportOpen(false);
               }}
-              className="min-h-[44px] text-xs font-semibold px-3.5 py-2 rounded-full bg-[#12213D]/80 border border-white/[0.1] text-[#C9D6EA] hover:text-white hover:border-[#7CA0FF]/35 gio-transition cursor-pointer"
+              className={`min-h-[36px] text-xs font-medium px-2.5 py-1.5 rounded-lg border gio-transition whitespace-nowrap cursor-pointer ${
+                isBulkOpen
+                  ? 'bg-[#2563EB] border-[#3B82F6]/60 text-white font-semibold'
+                  : 'bg-gio-bg-deep border-white/[0.08] text-gio-text-secondary hover:text-gio-text-primary hover:border-white/[0.16]'
+              }`}
             >
               {isBulkOpen ? 'Fechar Lista' : 'Colar Lista'}
             </button>
@@ -306,23 +315,24 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
                 setIsBulkOpen(false);
               }}
               aria-expanded={isCsvImportOpen}
-              className={`min-h-[44px] text-xs font-bold px-3.5 py-2 rounded-full border gio-transition flex items-center gap-1.5 active:scale-[0.98] cursor-pointer ${
+              className={`min-h-[36px] text-xs font-medium px-2.5 py-1.5 rounded-lg border gio-transition inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.985] cursor-pointer ${
                 isCsvImportOpen
-                  ? 'bg-[#018D3E] border-[#35D07F]/60 text-white'
-                  : 'bg-[#018D3E]/18 border-[#35D07F]/40 text-[#35D07F] hover:bg-[#018D3E] hover:text-white'
+                  ? 'bg-[#16A34A] border-[#22C55E]/60 text-white font-semibold'
+                  : 'bg-gio-bg-deep border-white/[0.08] text-gio-text-secondary hover:text-gio-text-primary hover:border-white/[0.16]'
               }`}
               title="Enviar arquivo .CSV com colunas de nome e moedas"
             >
-              <FileUp className="w-3.5 h-3.5 shrink-0" />
-              <span>{isCsvImportOpen ? 'Fechar CSV' : 'Importar CSV'}</span>
+              <FileUp className="w-3.5 h-3.5 shrink-0 text-[#4ADE80]" aria-hidden="true" />
+              <span>{isCsvImportOpen ? 'Fechar CSV' : 'CSV'}</span>
             </button>
             <button
               type="button"
               onClick={() => setIsImportModalOpen(true)}
-              className="min-h-[44px] text-xs font-bold px-3.5 py-2 rounded-full bg-[#0866F5]/18 border border-[#7CA0FF]/35 text-gio-white hover:bg-[#0131CD] gio-transition flex items-center gap-1.5 active:scale-[0.98] cursor-pointer group"
+              title="Importar arquivo .xlsx, .csv, .txt ou .json"
+              className="min-h-[36px] text-xs font-medium px-2.5 py-1.5 rounded-lg bg-gio-surface-elevated border border-white/[0.12] text-gio-text-primary hover:bg-gio-surface-interactive gio-transition inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.985] cursor-pointer"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0 text-[#7CA0FF] group-hover:text-white" />
-              <span>Importar Arquivo (.xlsx, .csv, .txt, .json)</span>
+              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0 text-[#60A5FA]" aria-hidden="true" />
+              <span>Importar Arquivo</span>
             </button>
           </div>
         </div>
@@ -867,7 +877,7 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
                             const val = parseInt(e.target.value, 10);
                             onUpdateCoins(p.id, isNaN(val) || val < 0 ? 0 : val);
                           }}
-                          className="w-16 bg-gio-bg-deep border border-gio-border rounded px-1.5 py-0.5 text-xs text-right text-[#7CA0FF] font-bold focus:outline-none focus:border-gio-primary tabular-nums"
+                          className="w-16 bg-gio-bg-deep border border-white/[0.1] rounded-md px-1.5 py-0.5 text-xs text-right text-gio-text-primary font-semibold focus:outline-none focus:border-[#3B82F6] tabular-nums"
                         />
                       </div>
 
@@ -876,14 +886,14 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
                         onClick={() => onRemoveParticipant(p.id)}
                         title={`Remover ${p.name}`}
                         aria-label={`Remover participante ${p.name}`}
-                        className="min-w-[44px] min-h-[44px] flex items-center justify-center text-gio-text-muted hover:text-rose-400 hover:bg-rose-500/15 active:scale-[0.95] rounded-[var(--gio-radius-sm)] gio-transition cursor-pointer"
+                        className="min-w-[38px] min-h-[38px] flex items-center justify-center text-gio-text-muted hover:text-rose-400 hover:bg-rose-500/15 active:scale-[0.96] rounded-lg gio-transition cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
 
-                  <div className="mt-2.5 pt-2 border-t border-gio-border/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="mt-2.5 pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
                       <span className="text-gio-text-secondary">
                         {alloc.assignedTickets === 0 ? (
@@ -903,13 +913,13 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
                           {alloc.tickets.slice(0, 10).map((num) => (
                             <span
                               key={num}
-                              className="bg-gio-primary text-white font-mono font-bold px-1.5 py-0.5 rounded-[var(--gio-radius-sm)] text-[11px] tabular-nums"
+                              className="bg-white/[0.06] border border-white/[0.1] text-gio-text-primary font-mono font-medium px-1.5 py-0.5 rounded-md text-[11px] tabular-nums"
                             >
                               #{num}
                             </span>
                           ))}
                           {alloc.tickets.length > 10 && (
-                            <span className="text-gio-text-secondary text-[11px] font-medium">
+                            <span className="text-gio-text-muted text-[11px] font-medium">
                               +{alloc.tickets.length - 10} mais
                             </span>
                           )}
@@ -919,7 +929,7 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
 
                     <div className="text-gio-text-secondary text-[11px] flex items-center gap-2 ml-auto">
                       {alloc.assignedTickets > 0 && (
-                        <span className="text-[#7CA0FF] font-semibold tabular-nums">
+                        <span className="text-[#60A5FA] font-medium tabular-nums">
                           {alloc.winProbability}% de chance
                         </span>
                       )}
@@ -937,10 +947,10 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
         )}
 
         {participants.length > 0 && (
-          <div className="pt-3 border-t border-gio-border flex flex-wrap items-center justify-between gap-2">
+          <div className="pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-gio-text-muted">
               Total de moedas acumuladas:{' '}
-              <b className="text-[#7CA0FF] font-bold tabular-nums">
+              <b className="text-gio-text-primary font-semibold tabular-nums">
                 {participants.reduce((acc, p) => acc + p.coins, 0).toLocaleString('pt-BR')}
               </b>
             </span>
@@ -980,43 +990,51 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
         )}
       </Card>
 
-      {/* Advanced File & Participant Import Modal */}
-      <ParticipantImportModal
-        isOpen={isImportModalOpen}
-        onClose={() => setIsImportModalOpen(false)}
-        currentParticipants={participants}
-        settings={settings}
-        onConfirmImport={(newParticipants) => {
-          if (onSetParticipants) {
-            onSetParticipants(newParticipants);
-          } else {
-            onBulkAdd(newParticipants.map((p) => ({ name: p.name, coins: p.coins })), true);
-          }
-          playCoinChime();
-          showFeedback(`${newParticipants.length} participantes configurados na lista com sucesso!`);
-        }}
-      />
-      {/* Test Participant Generator Modal */}
-      <TestParticipantGeneratorModal
-        isOpen={isTestGeneratorOpen}
-        onClose={() => setIsTestGeneratorOpen(false)}
-        currentParticipantsCount={participants.length}
-        settings={settings}
-        onApplyGenerated={(generated, replace) => {
-          if (replace && onSetParticipants) {
-            onSetParticipants(generated);
-          } else {
-            onBulkAdd(
-              generated.map((p) => ({ name: p.name, coins: p.coins })),
-              replace
-            );
-          }
-          playCoinChime();
-          showFeedback(
-            `${generated.length} participantes de teste ${replace ? 'aplicados (lista substituída)' : 'adicionados à lista'}!`
-          );
-        }}
-      />
+      {/* Advanced File & Participant Import Modal (lazy-mounted only when open) */}
+      {isImportModalOpen && (
+        <Suspense fallback={null}>
+          <ParticipantImportModal
+            isOpen={isImportModalOpen}
+            onClose={() => setIsImportModalOpen(false)}
+            currentParticipants={participants}
+            settings={settings}
+            onConfirmImport={(newParticipants) => {
+              if (onSetParticipants) {
+                onSetParticipants(newParticipants);
+              } else {
+                onBulkAdd(newParticipants.map((p) => ({ name: p.name, coins: p.coins })), true);
+              }
+              playCoinChime();
+              showFeedback(`${newParticipants.length} participantes configurados na lista com sucesso!`);
+            }}
+          />
+        </Suspense>
+      )}
+      {/* Test Participant Generator Modal (lazy-mounted only when open) */}
+      {isTestGeneratorOpen && (
+        <Suspense fallback={null}>
+          <TestParticipantGeneratorModal
+            isOpen={isTestGeneratorOpen}
+            onClose={() => setIsTestGeneratorOpen(false)}
+            currentParticipantsCount={participants.length}
+            settings={settings}
+            onApplyGenerated={(generated, replace) => {
+              if (replace && onSetParticipants) {
+                onSetParticipants(generated);
+              } else {
+                onBulkAdd(
+                  generated.map((p) => ({ name: p.name, coins: p.coins })),
+                  replace
+                );
+              }
+              playCoinChime();
+              showFeedback(
+                `${generated.length} participantes de teste ${replace ? 'aplicados (lista substituída)' : 'adicionados à lista'}!`
+              );
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 });

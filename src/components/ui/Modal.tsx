@@ -106,22 +106,22 @@ export const Modal: React.FC<ModalProps> = ({
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="fixed inset-0 z-[100] gio-min-h-dvh bg-[#030816]/82 backdrop-blur-md flex items-start justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain animate-gio-backdrop"
+        className="fixed inset-0 z-[100] gio-min-h-dvh bg-black/75 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain animate-gio-backdrop"
       >
         <div
           ref={dialogRef}
           tabIndex={-1}
-          className={`gio-glass-panel-blue w-full ${MAX_WIDTH_CLASSES[maxWidth]} rounded-[26px] shadow-[var(--gio-shadow-lg)] overflow-hidden flex flex-col max-h-[92dvh] my-auto animate-gio-modal focus:outline-none`}
+          className={`bg-gio-surface border border-white/[0.12] w-full ${MAX_WIDTH_CLASSES[maxWidth]} rounded-2xl shadow-[var(--gio-shadow-lg)] overflow-hidden flex flex-col max-h-[92dvh] my-auto animate-gio-modal focus:outline-none`}
         >
-          <div className="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between gap-3 bg-gradient-to-r from-[#0866F5]/22 via-[#0B1730]/80 to-[#0B1730]/90 shrink-0">
+          <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3 bg-gio-surface-elevated/60 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               {icon && (
-                <div className="w-10 h-10 rounded-2xl bg-[#0866F5]/22 border border-[#3898FF]/45 flex items-center justify-center text-[#7CA0FF] shrink-0 shadow-[0_0_16px_rgba(8,102,245,0.3)]">
+                <div className="w-9 h-9 rounded-lg bg-white/[0.05] border border-white/[0.1] flex items-center justify-center text-[#60A5FA] shrink-0">
                   {icon}
                 </div>
               )}
               <div className="min-w-0">
-                <h3 id={titleId} className="font-display font-bold text-base sm:text-lg text-gio-white truncate">
+                <h3 id={titleId} className="font-display font-bold text-base sm:text-lg text-gio-text-primary truncate">
                   {title}
                 </h3>
                 {subtitle && <p className="text-xs text-gio-text-secondary truncate mt-0.5">{subtitle}</p>}
@@ -131,16 +131,16 @@ export const Modal: React.FC<ModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Fechar"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-gio-text-secondary hover:text-gio-white hover:bg-white/10 active:scale-[0.95] rounded-full gio-transition shrink-0 cursor-pointer"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center text-gio-text-secondary hover:text-gio-text-primary hover:bg-white/[0.08] active:scale-[0.96] rounded-lg gio-transition shrink-0 cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="p-4 sm:p-5 overflow-y-auto overscroll-contain flex-1 space-y-4 min-w-0">{children}</div>
+          <div className="p-5 overflow-y-auto overscroll-contain flex-1 space-y-4 min-w-0">{children}</div>
 
           {footer && (
-            <div className="p-3.5 sm:p-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-white/10 bg-[#061026]/80 flex items-center justify-end gap-2.5 flex-wrap shrink-0">
+            <div className="px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-3.5 border-t border-white/[0.08] bg-gio-bg-deep/70 flex items-center justify-end gap-2 flex-wrap shrink-0">
               {footer}
             </div>
           )}

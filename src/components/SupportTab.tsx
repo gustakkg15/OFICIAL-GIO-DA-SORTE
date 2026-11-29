@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   Heart,
   Coffee,
@@ -16,8 +17,10 @@ import {
   CreditCard,
   ExternalLink,
   Globe,
+  Download,
 } from 'lucide-react';
 import { RaffleSettings } from '../types';
+import { generatePixBrCode } from '../utils/pixPayload';
 
 interface SupportTabProps {
   settings: RaffleSettings;
@@ -28,23 +31,85 @@ export const SupportTab: React.FC<SupportTabProps> = () => {
   const [selectedMethod, setSelectedMethod] = useState<'pix' | 'paypal'>('pix');
 
   // Official verified contribution accounts - locked to developer
-  const OFFICIAL_SUPPORT_EMAIL = 'gustakkg15@gmail.com';
+  const OFFICIAL_SUPPORT_EMAIL = 'giodasorte@gmail.com';
   const pixKey = OFFICIAL_SUPPORT_EMAIL;
   const paypalAccount = OFFICIAL_SUPPORT_EMAIL;
 
   const [copiedPixKey, setCopiedPixKey] = useState(false);
+  const [copiedPixBrCode, setCopiedPixBrCode] = useState(false);
   const [copiedPaypal, setCopiedPaypal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  const [selectedPixAmount, setSelectedPixAmount] = useState<number | null>(5);
+  const [customPixInput, setCustomPixInput] = useState<string>('');
+  const [pixQrDataUrl, setPixQrDataUrl] = useState<string>('');
 
   const [messages, setMessages] = useState<{ id: string; name: string; text: string; date: string }[]>([]);
 
   const [authorInput, setAuthorInput] = useState('');
   const [messageInput, setMessageInput] = useState('');
 
+  const pixPresets = [
+    { amount: 2, label: 'R$ 2,00', subtitle: 'Um cafezinho', accentClass: 'text-gio-text-primary' },
+    { amount: 5, label: 'R$ 5,00', subtitle: 'Moeda da sorte', accentClass: 'text-[#7CA0FF]' },
+    { amount: 10, label: 'R$ 10,00', subtitle: 'Incentivo top', accentClass: 'text-[#35D07F]' },
+    { amount: 25, label: 'R$ 25,00', subtitle: 'Super patrono', accentClass: 'text-amber-400' },
+  ];
+
+  const activePixAmount = useMemo(() => {
+    if (customPixInput.trim() !== '') {
+      const parsed = Number(customPixInput.replace(',', '.'));
+      if (Number.isFinite(parsed) && parsed > 0 && parsed <= 999999.99) {
+        return Math.round(parsed * 100) / 100;
+      }
+      return undefined;
+    }
+    return selectedPixAmount ?? undefined;
+  }, [customPixInput, selectedPixAmount]);
+
+  const pixBrCode = useMemo(() => {
+    return generatePixBrCode({
+      pixKey,
+      merchantName: 'GIO DA SORTE',
+      merchantCity: 'BRASIL',
+      amount: activePixAmount,
+    });
+  }, [pixKey, activePixAmount]);
+
+  useEffect(() => {
+    let active = true;
+    QRCode.toDataURL(pixBrCode, {
+      width: 240,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: {
+        dark: '#061026',
+        light: '#FFFFFF',
+      },
+    })
+      .then((url) => {
+        if (active) setPixQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setPixQrDataUrl('');
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [pixBrCode]);
+
   const handleCopyPix = () => {
     navigator.clipboard.writeText(pixKey);
     setCopiedPixKey(true);
     setTimeout(() => setCopiedPixKey(false), 2500);
+  };
+
+  const handleCopyPixBrCode = () => {
+    if (!pixBrCode) return;
+    navigator.clipboard.writeText(pixBrCode);
+    setCopiedPixBrCode(true);
+    setTimeout(() => setCopiedPixBrCode(false), 2500);
   };
 
   const handleCopyPaypal = () => {
@@ -193,26 +258,154 @@ export const SupportTab: React.FC<SupportTabProps> = () => {
                     </button>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <span className="text-xs font-semibold text-gio-text-secondary block">Valores sugeridos de incentivo:</span>
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-center text-xs">
-                      <div className="min-w-0 p-2.5 bg-gio-bg-deep border border-gio-border rounded-xl">
-                        <span className="font-bold text-gio-text-primary block">R$ 2,00</span>
-                        <span className="text-[10px] text-gio-text-secondary">Um cafezinho ☕</span>
-                      </div>
-                      <div className="min-w-0 p-2.5 bg-gio-bg-deep border border-gio-border rounded-xl">
-                        <span className="font-bold text-[#7CA0FF] block">R$ 5,00</span>
-                        <span className="text-[10px] text-gio-text-secondary">Moeda da sorte 🪙</span>
-                      </div>
-                      <div className="min-w-0 p-2.5 bg-gio-bg-deep border border-gio-border rounded-xl">
-                        <span className="font-bold text-[#35D07F] block">R$ 10,00</span>
-                        <span className="text-[10px] text-gio-text-secondary">Incentivo top 🚀</span>
-                      </div>
-                      <div className="min-w-0 p-2.5 bg-gio-bg-deep border border-gio-border rounded-xl">
-                        <span className="font-bold text-amber-400 block">R$ 25,00+</span>
-                        <span className="text-[10px] text-gio-text-secondary">Super patrono 👑</span>
+                  <div className="space-y-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-gio-text-secondary">
+                        Escolha um valor para gerar o QR Code Pix:
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <label htmlFor="support-custom-pix" className="text-[11px] text-[#8DA8D6]">
+                          Outro valor:
+                        </label>
+                        <div className="relative flex items-center">
+                          <span className="absolute left-2.5 text-[11px] font-mono text-[#8DA8D6] pointer-events-none">
+                            R$
+                          </span>
+                          <input
+                            id="support-custom-pix"
+                            type="text"
+                            inputMode="decimal"
+                            value={customPixInput}
+                            onChange={(e) => {
+                              const cleaned = e.target.value.replace(/[^0-9.,]/g, '');
+                              setCustomPixInput(cleaned);
+                              if (cleaned.trim() !== '') {
+                                setSelectedPixAmount(null);
+                              }
+                            }}
+                            placeholder="Livre"
+                            className="w-24 min-h-[34px] pl-8 pr-2 py-1 rounded-lg bg-gio-bg-deep border border-gio-border focus:border-[#5CA4FF] text-xs font-mono text-white placeholder:text-[#6C82A6] focus:outline-none tabular-nums"
+                          />
+                        </div>
                       </div>
                     </div>
+
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-center text-xs">
+                      {pixPresets.map((preset) => {
+                        const isSelected = customPixInput.trim() === '' && selectedPixAmount === preset.amount;
+                        return (
+                          <button
+                            key={preset.amount}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => {
+                              setCustomPixInput('');
+                              setSelectedPixAmount(preset.amount);
+                            }}
+                            className={`min-w-0 min-h-[58px] p-2.5 rounded-xl border transition active:scale-[0.97] cursor-pointer text-center ${
+                              isSelected
+                                ? 'bg-[#0866F5]/22 border-[#5CA4FF] shadow-[0_0_16px_rgba(8,102,245,0.3)]'
+                                : 'bg-gio-bg-deep border-gio-border hover:border-[#5CA4FF]/65 hover:bg-gio-surface-interactive'
+                            }`}
+                          >
+                            <span className={`font-bold tabular-nums block ${preset.accentClass}`}>
+                              {preset.label}
+                            </span>
+                            <span className="text-[10px] text-gio-text-secondary block mt-0.5">
+                              {preset.subtitle}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {pixQrDataUrl && (
+                      <div className="p-4 rounded-2xl bg-gio-bg-deep border border-[#5CA4FF]/45 space-y-3.5 animate-in fade-in duration-150">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                              <QrCode className="w-4 h-4 text-[#35D07F] shrink-0" aria-hidden="true" />
+                              <span className="tabular-nums">
+                                {activePixAmount !== undefined
+                                  ? `QR Code Pix · R$ ${activePixAmount.toFixed(2).replace('.', ',')}`
+                                  : 'QR Code Pix · Valor livre'}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#9FB3D1] truncate mt-0.5">
+                              Chave Pix: <span className="font-mono text-white">{pixKey}</span>
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={handleCopyPixBrCode}
+                              className="min-h-[38px] px-3 py-1.5 rounded-lg bg-gio-primary hover:bg-gio-primary-hover text-white font-bold text-xs inline-flex items-center gap-1.5 transition active:scale-95 shadow-[var(--gio-shadow-primary)] whitespace-nowrap cursor-pointer"
+                            >
+                              {copiedPixBrCode ? (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-[#35D07F]" aria-hidden="true" />
+                                  <span>Código Copiado!</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Pix Copia e Cola</span>
+                                </>
+                              )}
+                            </button>
+                            <a
+                              href={pixQrDataUrl}
+                              download={`pix-gio-da-sorte${activePixAmount ? `-${activePixAmount.toFixed(2)}` : ''}.png`}
+                              title="Baixar imagem do QR Code Pix"
+                              aria-label="Baixar imagem do QR Code Pix"
+                              className="min-w-[38px] min-h-[38px] px-2.5 rounded-lg bg-gio-surface-elevated hover:bg-gio-surface-interactive border border-gio-border text-[#93C5FD] hover:text-white inline-flex items-center justify-center transition active:scale-95"
+                            >
+                              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                            </a>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row items-center gap-4">
+                          {/* White quiet-zone frame preserved intentionally for reliable bank camera scanning */}
+                          <div className="p-2.5 bg-white rounded-2xl shadow-md shrink-0">
+                            <img
+                              src={pixQrDataUrl}
+                              alt={`QR Code Pix ${
+                                activePixAmount !== undefined
+                                  ? `de R$ ${activePixAmount.toFixed(2).replace('.', ',')}`
+                                  : 'valor livre'
+                              } para ${pixKey}`}
+                              className="w-40 h-40 sm:w-44 sm:h-44 object-contain rounded-lg"
+                            />
+                          </div>
+
+                          <div className="space-y-2.5 text-xs text-gio-text-secondary text-center sm:text-left min-w-0 flex-1 w-full">
+                            <p className="font-semibold text-white">
+                              Escaneie pelo aplicativo do seu banco
+                            </p>
+                            <p className="text-[11px] leading-relaxed">
+                              {activePixAmount !== undefined ? (
+                                <>
+                                  O valor de{' '}
+                                  <strong className="text-[#35D07F] tabular-nums">
+                                    R$ {activePixAmount.toFixed(2).replace('.', ',')}
+                                  </strong>{' '}
+                                  e a chave <strong className="font-mono text-white">{pixKey}</strong> já vão preenchidos automaticamente.
+                                </>
+                              ) : (
+                                <>
+                                  A chave <strong className="font-mono text-white">{pixKey}</strong> já vai preenchida e você define o valor no app do banco.
+                                </>
+                              )}
+                            </p>
+                            <div className="p-2 rounded-lg bg-[#061026]/80 border border-white/10 font-mono text-[10px] text-[#8DA8D6] truncate select-all">
+                              {pixBrCode}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

@@ -1,8 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { OverlayPortal } from './ui/OverlayPortal';
 import { X, Video, Play, Sparkles, Trophy } from 'lucide-react';
-import { ComputedRaffle, RaffleSettings, Winner } from '../types';
+import {
+  ComputedRaffle,
+  RaffleSettings,
+  SequentialRunContext,
+  SequentialTransitionState,
+  Winner,
+} from '../types';
 import { getDynamicTicketFontClass } from '../utils/ticketSizing';
+import {
+  SequentialSpinIndicator,
+  SequentialTransitionBanner,
+} from './SequentialTransitionBanner';
 
 interface ObsOverlayModalProps {
   isOpen: boolean;
@@ -12,6 +22,10 @@ interface ObsOverlayModalProps {
   latestWinner: Winner | null;
   currentDisplayNumber: number | string;
   isDrawing: boolean;
+  sequentialContext?: SequentialRunContext | null;
+  sequentialTransition?: SequentialTransitionState | null;
+  onSkipSequentialDelay?: () => void;
+  onCancelSequential?: () => void;
   onDraw: () => void;
   contextualTip?: React.ReactNode;
 }
@@ -24,6 +38,10 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
   latestWinner,
   currentDisplayNumber,
   isDrawing,
+  sequentialContext,
+  sequentialTransition,
+  onSkipSequentialDelay,
+  onCancelSequential,
   onDraw,
   contextualTip,
 }) => {
@@ -155,6 +173,10 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
             </div>
           )}
 
+          {isDrawing && sequentialContext && (
+            <SequentialSpinIndicator context={sequentialContext} compact />
+          )}
+
           {/* Large Number */}
           <div className="py-2 px-2 overflow-hidden">
             <div
@@ -193,29 +215,40 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
             </div>
           )}
 
+          {sequentialTransition && !isDrawing && (
+            <SequentialTransitionBanner
+              variant="stage"
+              transition={sequentialTransition}
+              onSkipDelay={onSkipSequentialDelay || (() => {})}
+              onCancel={onCancelSequential || (() => {})}
+            />
+          )}
+
           {/* Draw Trigger */}
-          <button
-            type="button"
-            disabled={isDrawing || computed.eligibleTickets.length === 0}
-            onClick={onDraw}
-            className={`w-full min-h-[46px] py-3 px-4 gio-concentric-inner font-bold text-sm flex items-center justify-center gap-2 gio-transition active:scale-[0.97] gio-icon-bold ${
-              !isDrawing && computed.eligibleTickets.length > 0
-                ? 'gio-gradient-primary text-white border border-white/15 shadow-[var(--gio-shadow-primary)] cursor-pointer'
-                : 'bg-gio-surface-elevated text-gio-text-muted border border-gio-border cursor-not-allowed'
-            }`}
-          >
-            {isDrawing ? (
-              <>
-                <Sparkles className="w-4 h-4 animate-spin" />
-                <span>Sorteando...</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4 fill-white" />
-                <span>SORTEAR AO VIVO</span>
-              </>
-            )}
-          </button>
+          {sequentialTransition?.status !== 'countdown' && (
+            <button
+              type="button"
+              disabled={isDrawing || computed.eligibleTickets.length === 0}
+              onClick={() => onDraw()}
+              className={`w-full min-h-[46px] py-3 px-4 gio-concentric-inner font-bold text-sm flex items-center justify-center gap-2 gio-transition active:scale-[0.97] gio-icon-bold ${
+                !isDrawing && computed.eligibleTickets.length > 0
+                  ? 'gio-gradient-primary text-white border border-white/15 shadow-[var(--gio-shadow-primary)] cursor-pointer'
+                  : 'bg-gio-surface-elevated text-gio-text-muted border border-gio-border cursor-not-allowed'
+              }`}
+            >
+              {isDrawing ? (
+                <>
+                  <Sparkles className="w-4 h-4 animate-spin" />
+                  <span>Sorteando...</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 fill-white" />
+                  <span>SORTEAR AO VIVO</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
 

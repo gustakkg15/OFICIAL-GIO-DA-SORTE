@@ -77,6 +77,11 @@ export const TicketSearch: React.FC<TicketSearchProps> = ({
   const [isSyncingLive, setIsSyncingLive] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [prizeThumbFailed, setPrizeThumbFailed] = useState(false);
+
+  useEffect(() => {
+    setPrizeThumbFailed(false);
+  }, [settings.prizeImage]);
 
   // Controlled backend lookup state for external sanitized public raffles
   const [remoteLookupResults, setRemoteLookupResults] = useState<PublicRaffleLookupMatch[]>([]);
@@ -472,7 +477,7 @@ export const TicketSearch: React.FC<TicketSearchProps> = ({
       )}
 
       {/* TOP BAR: Current Connected Sorteador & Raffle */}
-      <div className="bg-gio-surface border border-gio-border rounded-3xl p-5 sm:p-6 shadow-[var(--gio-shadow-sm)] space-y-4">
+      <div className="gio-glass-panel rounded-[22px] p-5 sm:p-6 space-y-4">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="w-12 h-12 rounded-2xl bg-gio-primary flex items-center justify-center font-display font-black text-xl text-white shadow-[var(--gio-shadow-primary)] shrink-0">
@@ -494,16 +499,18 @@ export const TicketSearch: React.FC<TicketSearchProps> = ({
               </h2>
               <p className="text-xs text-gio-text-secondary mt-0.5">
                 {raffleTitle} ·{' '}
-                <span className="text-[#7CA0FF] font-semibold">
+                <span className="text-[#7CA0FF] font-semibold tabular-nums">
                   {computed.usedCount} de {settings.total} bilhetes alocados
                 </span>
               </p>
               {(settings.prizeName || settings.currentPrize || settings.prizeImage) && (
                 <div className="flex items-center gap-2 mt-2 px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-500/35 w-fit max-w-full">
-                  {settings.prizeImage ? (
+                  {settings.prizeImage && !prizeThumbFailed ? (
                     <img
                       src={settings.prizeImage}
                       alt={settings.prizeName || settings.currentPrize || 'Prêmio'}
+                      referrerPolicy="no-referrer"
+                      onError={() => setPrizeThumbFailed(true)}
                       className="w-5 h-5 rounded-full object-cover border border-amber-400 shrink-0"
                     />
                   ) : (
@@ -579,7 +586,7 @@ export const TicketSearch: React.FC<TicketSearchProps> = ({
               <button
                 type="button"
                 onClick={handleCopyDirectLink}
-                className="min-h-[38px] px-3 py-1.5 bg-gio-surface-elevated hover:bg-gio-surface-interactive border border-gio-border text-gio-text-primary rounded-lg font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                className="min-h-[40px] px-3 py-1.5 bg-gio-surface-elevated hover:bg-gio-surface-interactive border border-gio-border text-gio-text-primary rounded-xl font-semibold flex items-center gap-1.5 gio-transition active:scale-[0.97] cursor-pointer"
               >
                 {copiedLink ? (
                   <>
@@ -597,7 +604,7 @@ export const TicketSearch: React.FC<TicketSearchProps> = ({
               <button
                 type="button"
                 onClick={() => setIsQrOpen(true)}
-                className="min-h-[38px] px-3 py-1.5 bg-gio-surface-elevated hover:bg-gio-surface-interactive border border-gio-border text-gio-text-primary rounded-lg font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                className="min-h-[40px] px-3 py-1.5 bg-gio-surface-elevated hover:bg-gio-surface-interactive border border-gio-border text-gio-text-primary rounded-xl font-semibold flex items-center gap-1.5 gio-transition active:scale-[0.97] cursor-pointer"
               >
                 <QrCode className="w-3.5 h-3.5 text-amber-400" />
                 <span>Ver QR Code</span>
@@ -606,7 +613,7 @@ export const TicketSearch: React.FC<TicketSearchProps> = ({
               <button
                 type="button"
                 onClick={handleShareWhatsApp}
-                className="min-h-[38px] px-3 py-1.5 bg-[#018D3E]/20 hover:bg-[#018D3E]/30 border border-[#018D3E]/40 text-[#2CE07A] rounded-lg font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                className="min-h-[40px] px-3 py-1.5 bg-[#018D3E]/20 hover:bg-[#018D3E]/30 border border-[#018D3E]/40 text-[#2CE07A] rounded-xl font-semibold flex items-center gap-1.5 gio-transition active:scale-[0.97] cursor-pointer"
               >
                 <MessageCircle className="w-3.5 h-3.5 text-[#2CE07A]" />
                 <span>WhatsApp</span>
@@ -616,7 +623,7 @@ export const TicketSearch: React.FC<TicketSearchProps> = ({
                 type="button"
                 onClick={handlePublishToCloud}
                 disabled={isPublishing}
-                className="min-h-[38px] px-3 py-1.5 bg-[var(--gio-primary-soft)] hover:bg-gio-primary border border-[var(--gio-primary-border)] text-[#93B4FF] hover:text-white rounded-lg font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                className="min-h-[40px] px-3 py-1.5 bg-[var(--gio-primary-soft)] hover:bg-gio-primary border border-[var(--gio-primary-border)] text-[#93B4FF] hover:text-white rounded-xl font-semibold flex items-center gap-1.5 gio-transition active:scale-[0.97] cursor-pointer"
               >
                 {isPublishing ? (
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -828,7 +835,7 @@ export const TicketSearch: React.FC<TicketSearchProps> = ({
       )}
 
       {/* SEARCH SECTION */}
-      <div className="bg-gio-surface border border-gio-border rounded-3xl p-6 shadow-[var(--gio-shadow-sm)] space-y-5">
+      <div className="gio-glass-panel rounded-[22px] p-5 sm:p-6 space-y-5">
         <div className="text-center space-y-1">
           <h3 className="font-display font-black text-2xl text-gio-text-primary">Consultar Bilhetes da Sorte</h3>
           <p className="text-xs sm:text-sm text-gio-text-secondary">
@@ -927,7 +934,7 @@ export const TicketSearch: React.FC<TicketSearchProps> = ({
                     ? 'Digite seu nome ou apelido (ex: Ana, Carlos...)'
                     : `Digite o número do bilhete (${settings.start} a ${settings.start + settings.total - 1})...`
                 }
-                className="w-full min-h-[48px] bg-gio-bg-deep border-2 border-gio-border hover:border-gio-border-strong focus:border-gio-primary rounded-2xl pl-11 pr-4 py-3 text-base text-gio-text-primary placeholder:text-gio-text-muted focus:outline-none transition"
+                className="w-full min-h-[48px] bg-gio-bg-deep border-2 border-gio-border hover:border-gio-border-strong focus:border-gio-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]/60 rounded-2xl pl-11 pr-4 py-3 text-base text-gio-text-primary placeholder:text-gio-text-muted gio-transition"
               />
               <div className="absolute left-3.5 top-3.5 text-[#7CA0FF] pointer-events-none">
                 {searchMode === 'name' ? <Search className="w-5 h-5" /> : <Hash className="w-5 h-5" />}

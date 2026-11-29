@@ -161,7 +161,7 @@ describe('GIO DA SORTE — Onboarding Inteligente (Persistência, Fluxo e Dicas 
 
   // 8. Tour guiado em elementos reais (sem seletores fictícios e com fallback explícito)
   it('8. defines real data-onboarding anchors, valid tabs, and fallback hints for every tour step', () => {
-    expect(GUIDED_TOUR_STEPS.length).toBe(8);
+    expect(GUIDED_TOUR_STEPS.length).toBe(7);
     for (const step of GUIDED_TOUR_STEPS) {
       expect(step.id.length).toBeGreaterThan(0);
       expect(step.title.length).toBeGreaterThan(0);
@@ -261,10 +261,9 @@ describe('GIO DA SORTE — Onboarding Inteligente (Persistência, Fluxo e Dicas 
   // 11. Cobertura completa das etapas, ferramentas e preferências de movimento reduzido
   it('11. exposes all 6 welcome overview items, 8 interactive tool cards, and reduced-motion override persistence', () => {
     expect(WELCOME_FEATURES).toHaveLength(6);
-    expect(TOOL_CARDS).toHaveLength(8);
+    expect(TOOL_CARDS).toHaveLength(7);
     expect(TOOL_CARDS.map((c) => c.id)).toEqual([
       'draw',
-      'comments',
       'participants',
       'tickets',
       'stats',
@@ -284,7 +283,7 @@ describe('GIO DA SORTE — Onboarding Inteligente (Persistência, Fluxo e Dicas 
 
   // 12. Integridade da navegação e preservação das abas existentes
   it('12. maps contextual tips and tour steps only to existing AppTabId values', () => {
-    const validTabs = new Set(['draw', 'comment-pro', 'search', 'stats', 'history', 'help', 'support']);
+    const validTabs = new Set(['draw', 'search', 'stats', 'history', 'help', 'support']);
     for (const step of GUIDED_TOUR_STEPS) {
       if (step.targetTab) {
         expect(validTabs.has(step.targetTab)).toBe(true);

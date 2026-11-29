@@ -162,7 +162,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
   const initialInputRef = useRef<HTMLInputElement>(null);
   const dialogContainerRef = useRef<HTMLDivElement>(null);
-  const handledSignOutSeqRef = useRef<number>(signOutRequestSeq);
+  const handledSignOutSeqRef = useRef<number>(0);
 
   const totalCoins = useMemo(
     () => participants.reduce((acc, item) => acc + (Number.isFinite(item.coins) ? Math.max(0, item.coins) : 0), 0),

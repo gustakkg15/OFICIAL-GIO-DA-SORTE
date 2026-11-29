@@ -11,10 +11,9 @@ import {
   HelpCircle,
   Heart,
   History,
-  MessageSquareText,
 } from 'lucide-react';
 
-export type AppTabId = 'draw' | 'comment-pro' | 'search' | 'stats' | 'history' | 'help' | 'support';
+export type AppTabId = 'draw' | 'search' | 'stats' | 'history' | 'help' | 'support';
 
 export type StageActionId = 'presentation' | 'obs' | 'prize-queue' | 'print';
 
@@ -31,6 +30,7 @@ export interface NavItemConfig {
   stageAction?: StageActionId;
   description?: string;
   proTag?: boolean;
+  onboardingAnchor?: string;
 }
 
 export interface NavGroupConfig {
@@ -42,28 +42,18 @@ export interface NavGroupConfig {
 export const NAV_GROUPS: NavGroupConfig[] = [
   {
     id: 'operacao',
-    label: 'Operação',
+    label: 'Sorteios',
     items: [
       {
         id: 'draw',
         tabId: 'draw',
-        label: 'Mesa de Sorteio',
-        shortLabel: 'Sorteio',
+        label: 'Sorteios',
+        shortLabel: 'Sorteios',
         group: 'operacao',
-        groupLabel: 'Operação',
+        groupLabel: 'Sorteios',
         icon: Sparkles,
         description: 'Painel oficial, globo, roleta e participantes',
-      },
-      {
-        id: 'comment-pro',
-        tabId: 'comment-pro',
-        label: 'Sorteio por Comentário',
-        shortLabel: 'Comentários',
-        group: 'operacao',
-        groupLabel: 'Operação',
-        icon: MessageSquareText,
-        description: 'Coleta oficial de comentários, estatísticas e sorteio auditável',
-        proTag: true,
+        onboardingAnchor: 'nav-draw',
       },
       {
         id: 'search',
@@ -71,7 +61,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         label: 'Portal e Consulta',
         shortLabel: 'Consultar',
         group: 'operacao',
-        groupLabel: 'Operação',
+        groupLabel: 'Sorteios',
         icon: Search,
         description: 'Consulta pública de bilhetes e transparência',
       },
@@ -81,9 +71,10 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         label: 'Chances & Dados',
         shortLabel: 'Chances',
         group: 'operacao',
-        groupLabel: 'Operação',
+        groupLabel: 'Sorteios',
         icon: BarChart3,
         description: 'Ranking de probabilidades e distribuição',
+        onboardingAnchor: 'nav-stats',
       },
       {
         id: 'history',
@@ -91,9 +82,10 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         label: 'Histórico de Sorteios',
         shortLabel: 'Histórico',
         group: 'operacao',
-        groupLabel: 'Operação',
+        groupLabel: 'Sorteios',
         icon: History,
         description: 'Log cronológico de vencedores, horários e prêmios',
+        onboardingAnchor: 'nav-history',
       },
     ],
   },
@@ -172,11 +164,10 @@ export const NAV_GROUPS: NavGroupConfig[] = [
 ];
 
 export const TAB_META: Record<AppTabId, { title: string; groupLabel: string }> = {
-  draw: { title: 'Mesa de Sorteio', groupLabel: 'Operação' },
-  'comment-pro': { title: 'Sorteio por Comentário PRO', groupLabel: 'Operação' },
-  search: { title: 'Portal e Consulta', groupLabel: 'Operação' },
-  stats: { title: 'Chances & Dados', groupLabel: 'Operação' },
-  history: { title: 'Histórico de Sorteios', groupLabel: 'Operação' },
+  draw: { title: 'Sorteios', groupLabel: 'Sorteios' },
+  search: { title: 'Portal e Consulta', groupLabel: 'Sorteios' },
+  stats: { title: 'Chances & Dados', groupLabel: 'Sorteios' },
+  history: { title: 'Histórico de Sorteios', groupLabel: 'Sorteios' },
   help: { title: 'Como Funciona', groupLabel: 'Sistema' },
   support: { title: 'Apoiar o Projeto', groupLabel: 'Sistema' },
 };

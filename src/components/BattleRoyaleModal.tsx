@@ -275,17 +275,17 @@ export const BattleRoyaleModal: React.FC<BattleRoyaleModalProps> = ({
               {survivorsList.map((contender) => (
                 <div
                   key={contender.id}
-                  className="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0 transition-[border-color,background-color] duration-150"
+                  className="bg-[#0B1730]/92 border border-[#3461B8]/40 rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0 transition-[border-color,background-color] duration-150"
                 >
                   <div title={contender.name} className="font-bold text-xs sm:text-sm text-white truncate">
                     {contender.name}
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] sm:text-xs text-slate-400 min-w-0">
-                    <span className="text-amber-400 font-semibold truncate tabular-nums">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] sm:text-xs text-[#9FB3D1] min-w-0">
+                    <span className="text-[#FCD34D] font-semibold truncate tabular-nums">
                       {contender.ticketsCount.toLocaleString('pt-BR')}{' '}
                       {contender.ticketsCount === 1 ? 'bilhete' : 'bilhetes'}
                     </span>
-                    <span className="text-[10px] text-slate-500 font-mono truncate">
+                    <span className="text-[10.5px] text-[#859BC0] font-mono truncate">
                       #{contender.numbers[0]}
                       {contender.numbers.length > 1 ? `…` : ''}
                     </span>
@@ -315,7 +315,7 @@ export const BattleRoyaleModal: React.FC<BattleRoyaleModalProps> = ({
               }}
               className={`w-full sm:w-auto max-w-full min-h-[52px] py-3.5 px-5 sm:px-8 rounded-xl font-display font-black text-sm sm:text-lg flex items-center justify-center gap-2.5 sm:gap-3 text-center transition-[transform,background-color] duration-150 ease-[var(--gio-ease-out)] active:scale-[0.97] shadow-xl ${
                 isEliminating
-                  ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                  ? 'bg-[var(--gio-disabled-bg)] text-[var(--gio-disabled-text)] border border-[var(--gio-disabled-border)] cursor-not-allowed'
                   : 'bg-red-600 hover:bg-red-500 text-white shadow-red-600/30 cursor-pointer'
               }`}
             >
@@ -338,7 +338,7 @@ export const BattleRoyaleModal: React.FC<BattleRoyaleModalProps> = ({
       </div>
 
       {/* Footer */}
-      <div className="text-center text-xs text-slate-600">
+      <div className="text-center text-xs text-[#9FB3D1]">
         Cada bilhete concorre igualmente. Quem possui mais moedas tem mais bilhetes e maior chance de sobreviver!
       </div>
       </div>

@@ -193,7 +193,7 @@ export const DrawHistoryTab: React.FC<DrawHistoryTabProps> = ({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar no histórico por nome do ganhador, número do bilhete ou prêmio..."
-              className="w-full min-h-[44px] pl-10 pr-4 bg-gio-bg-deep border border-gio-border-strong rounded-xl text-xs sm:text-sm text-gio-text-primary placeholder:text-gio-text-muted focus:outline-none focus:ring-2 focus:ring-[#7CA0FF] transition"
+              className="w-full min-h-[44px] pl-10 pr-4 bg-gio-bg-deep border border-gio-border-strong rounded-xl text-xs sm:text-sm text-gio-text-primary placeholder:text-gio-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] gio-transition"
             />
           </div>
         )}
@@ -220,7 +220,7 @@ export const DrawHistoryTab: React.FC<DrawHistoryTabProps> = ({
               className="bg-[#0B1730]/85 border border-white/[0.09] hover:border-[#7CA0FF]/35 rounded-[22px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 gio-transition shadow-[0_8px_24px_rgba(2,6,18,0.4)]"
             >
               <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
-                <div className="w-10 h-10 rounded-xl bg-gio-surface-elevated border border-gio-border flex items-center justify-center font-mono font-bold text-sm text-[#7CA0FF] shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-gio-surface-elevated border border-gio-border flex items-center justify-center font-mono font-bold text-sm text-[#7CA0FF] tabular-nums shrink-0">
                   #{winners.length - index}
                 </div>
 
@@ -245,7 +245,7 @@ export const DrawHistoryTab: React.FC<DrawHistoryTabProps> = ({
                       </span>
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span className="flex items-center gap-1 text-gio-text-muted shrink-0">
+                    <span className="flex items-center gap-1 text-gio-text-muted shrink-0 tabular-nums">
                       <Clock className="w-3.5 h-3.5 shrink-0" />
                       {formatDateTime(winner.drawnAt)}
                     </span>

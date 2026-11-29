@@ -11,7 +11,7 @@ import {
   Compass,
   HardDrive,
   Layers,
-  MessageSquareText,
+  Search,
   Plus,
   RotateCcw,
   ShieldCheck,
@@ -79,7 +79,7 @@ function renderToolIcon(id: OnboardingToolIconId, className = 'w-5 h-5') {
     case 'draw':
       return <Layers className={className} aria-hidden="true" />;
     case 'comments':
-      return <MessageSquareText className={className} aria-hidden="true" />;
+      return <Search className={className} aria-hidden="true" />;
     case 'participants':
       return <Users className={className} aria-hidden="true" />;
     case 'tickets':
@@ -653,28 +653,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                             Ideal para sorteios com lista de participantes, moedas proporcionais, Roleta, Globo ou Telão.
                           </p>
                         </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setRaffleType('comments')}
-                          aria-pressed={raffleType === 'comments'}
-                          className={[
-                            'p-4 rounded-2xl text-left border space-y-2 active:scale-[0.98] gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D2FF]',
-                            raffleType === 'comments'
-                              ? 'bg-[#0D214A] border-[#00D2FF]/70 shadow-[0_0_22px_rgba(0,210,255,0.18)]'
-                              : 'bg-[#0B1730]/85 border-[#244482]/55 hover:border-[#3B7CEB]/60',
-                          ].join(' ')}
-                        >
-                          <div className="w-10 h-10 rounded-xl bg-[#7C3AED]/25 border border-[#A78BFA]/45 flex items-center justify-center text-[#C4B5FD]">
-                            <MessageSquareText className="w-5 h-5" aria-hidden="true" />
-                          </div>
-                          <h3 className="font-display font-bold text-base text-white">
-                            Sorteio por Comentários
-                          </h3>
-                          <p className="text-xs text-[#9FB3D1] leading-relaxed">
-                            Ideal para campanhas em redes sociais com importação de comentários e filtros por palavra-chave.
-                          </p>
-                        </button>
                       </div>
                     )}
 
@@ -961,15 +939,15 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                         type="button"
                         onClick={() => {
                           onComplete();
-                          onSelectTab('comment-pro');
+                          onSelectTab('search');
                         }}
                         className="p-3 rounded-2xl bg-[#0B1730]/90 hover:bg-[#102145] border border-[#2A4C90]/55 text-xs active:scale-[0.98] gio-transition cursor-pointer"
                       >
                         <div className="font-bold text-white flex items-center gap-1.5">
-                          <MessageSquareText className="w-4 h-4 text-[#C4B5FD]" aria-hidden="true" />
-                          <span>Comentários</span>
+                          <Search className="w-4 h-4 text-[#C4B5FD]" aria-hidden="true" />
+                          <span>Consulta</span>
                         </div>
-                        <div className="text-[#9FB3D1] mt-1">Sorteios para redes sociais</div>
+                        <div className="text-[#9FB3D1] mt-1">Portal e transparência</div>
                       </button>
 
                       <button

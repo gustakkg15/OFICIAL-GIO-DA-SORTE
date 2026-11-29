@@ -428,6 +428,11 @@ export function sanitizeBackupPayload(
     raffleTitle: cleanString(rawSettings.raffleTitle, currentSettings.raffleTitle || 'Sorteio GIO DA SORTE', 140),
     prizeName: cleanString(rawSettings.prizeName, currentSettings.prizeName || 'Prêmio Principal', 120),
     prizeImage: safePrizeImage,
+    autoSequentialPrizes:
+      typeof rawSettings.autoSequentialPrizes === 'boolean'
+        ? rawSettings.autoSequentialPrizes
+        : (currentSettings.autoSequentialPrizes ?? false),
+    sequentialPrizeDelayMs: clampInt(rawSettings.sequentialPrizeDelayMs, currentSettings.sequentialPrizeDelayMs || 2500, 500, 10000),
     prizes: sanitizedPrizes,
   };
 

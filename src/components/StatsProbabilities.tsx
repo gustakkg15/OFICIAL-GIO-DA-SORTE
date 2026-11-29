@@ -78,7 +78,14 @@ export const StatsProbabilities: React.FC<StatsProbabilitiesProps> = ({
           </span>
         </div>
 
-        <div className="w-full h-3 bg-gio-bg-deep rounded-full overflow-hidden border border-gio-border">
+        <div
+          role="progressbar"
+          aria-label="Ocupação da série de bilhetes"
+          aria-valuenow={capacityPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="w-full h-3 bg-gio-bg-deep rounded-full overflow-hidden border border-gio-border"
+        >
           <div
             className="h-full transition-[width] duration-300 ease-[var(--gio-ease-out)] rounded-full gio-gradient-drawing-bar"
             style={{ width: `${capacityPercent}%` }}
@@ -108,7 +115,7 @@ export const StatsProbabilities: React.FC<StatsProbabilitiesProps> = ({
         {topContenders.length === 0 ? (
           <EmptyState
             title="Ainda não há participantes com bilhetes distribuídos"
-            description="Adicione participantes com moedas suficientes na aba Mesa de Sorteio para visualizar as probabilidades."
+            description="Adicione participantes com moedas suficientes na aba Sorteios para visualizar as probabilidades."
           />
         ) : (
           <div className="space-y-3">

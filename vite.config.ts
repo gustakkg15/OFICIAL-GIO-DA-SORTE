@@ -41,8 +41,21 @@ function disableViteHmrClientWebSocket(): Plugin {
   };
 }
 
-export default defineConfig(() => {
+function resolveBasePath(command: 'serve' | 'build'): string {
+  const raw = process.env.VITE_BASE_PATH?.trim();
+  if (raw) {
+    if (raw === './' || raw === '.') return './';
+    const withLeading = raw.startsWith('/') ? raw : `/${raw}`;
+    return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
+  }
+  return command === 'build' ? './' : '/';
+}
+
+export default defineConfig(({ command }) => {
+  const base = resolveBasePath(command);
+
   return {
+    base,
     plugins: [
       disableViteHmrClientWebSocket(),
       react(),
@@ -55,7 +68,7 @@ export default defineConfig(() => {
           'assets/aistudio/Logo__G__neon_com_trevo_verde_a2633fdd.png',
         ],
         manifest: {
-          id: '/',
+          id: base,
           name: 'GIO DA SORTE',
           short_name: 'GIO DA SORTE',
           description: 'GIO DA SORTE - Sistema de sorteio proporcional por moedas e bilhetes da sorte com roleta e animações.',
@@ -63,23 +76,23 @@ export default defineConfig(() => {
           background_color: '#020617',
           display: 'standalone',
           orientation: 'portrait-primary',
-          start_url: '/',
-          scope: '/',
+          start_url: base,
+          scope: base,
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: 'pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: 'pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: 'pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -99,7 +112,32 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
+      },
+    },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-firebase',
+                test: /[\\/]node_modules[\\/](firebase|@firebase)[\\/]/,
+                priority: 25,
+              },
+              {
+                name: 'vendor-motion',
+                test: /[\\/]node_modules[\\/](motion|motion-dom|motion-utils)[\\/]/,
+                priority: 20,
+              },
+            ],
+          },
+        },
       },
     },
     server: {

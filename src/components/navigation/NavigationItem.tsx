@@ -26,18 +26,18 @@ export const NavigationItem: React.FC<NavigationItemProps> = ({
         aria-current={isActive ? 'page' : undefined}
         aria-label={collapsed ? item.label : undefined}
         className={[
-          'relative w-full flex items-center rounded-2xl min-h-[44px] text-sm font-semibold active:scale-[0.98] gio-transition cursor-pointer select-none',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38BDF8]',
-          collapsed ? 'justify-center px-2' : 'justify-start gap-3 px-3.5',
+          'relative w-full flex items-center rounded-lg min-h-[40px] text-[13px] gio-transition cursor-pointer select-none',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA]',
+          collapsed ? 'justify-center px-2' : 'justify-start gap-2.5 px-2.5',
           isActive
-            ? 'gio-btn-nav-active text-white font-bold'
-            : 'text-[#C8D8F0] hover:bg-white/[0.06] hover:text-white border border-transparent',
+            ? 'bg-white/[0.09] text-white font-semibold'
+            : 'text-gio-text-secondary hover:bg-white/[0.05] hover:text-gio-text-primary font-medium',
         ].join(' ')}
       >
         <Icon
           className={[
-            'w-[18px] h-[18px] shrink-0 gio-transition',
-            isActive ? 'text-white' : 'text-[#8DA8D6] group-hover:text-[#7CA0FF]',
+            'w-[17px] h-[17px] shrink-0 gio-transition',
+            isActive ? 'text-[#60A5FA]' : 'text-gio-text-muted group-hover:text-gio-text-primary',
           ].join(' ')}
           aria-hidden="true"
         />
@@ -48,10 +48,10 @@ export const NavigationItem: React.FC<NavigationItemProps> = ({
             {badgeText && (
               <span
                 className={[
-                  'text-[10px] font-mono font-bold px-2 py-0.5 rounded-full tabular-nums shrink-0',
+                  'text-[11px] font-mono font-medium px-1.5 py-0.5 rounded-md tabular-nums shrink-0',
                   isActive
-                    ? 'bg-white/20 text-white'
-                    : 'bg-[#12213D] text-[#7CA0FF] border border-[#3875E0]/35',
+                    ? 'bg-white/[0.12] text-white'
+                    : 'bg-white/[0.05] text-gio-text-secondary',
                 ].join(' ')}
               >
                 {badgeText}
@@ -64,7 +64,7 @@ export const NavigationItem: React.FC<NavigationItemProps> = ({
       {collapsed && (
         <span
           role="tooltip"
-          className="pointer-events-none opacity-0 scale-95 origin-left group-hover:opacity-100 group-hover:scale-100 group-focus-within:opacity-100 group-focus-within:scale-100 transition-[opacity,transform] duration-150 ease-[var(--gio-ease-out)] absolute left-full top-1/2 -translate-y-1/2 ml-3 px-2.5 py-1.5 rounded-xl bg-[#12213D] border border-[#3898FF]/45 text-white text-xs font-semibold whitespace-nowrap shadow-[var(--gio-shadow-md)] z-50"
+          className="pointer-events-none opacity-0 scale-95 origin-left group-hover:opacity-100 group-hover:scale-100 group-focus-within:opacity-100 group-focus-within:scale-100 transition-[opacity,transform] duration-150 ease-[var(--gio-ease-out)] absolute left-full top-1/2 -translate-y-1/2 ml-3 px-2.5 py-1.5 rounded-lg bg-gio-surface border border-white/[0.12] text-gio-text-primary text-xs font-medium whitespace-nowrap shadow-[var(--gio-shadow-md)] z-50"
         >
           {item.label}
         </span>

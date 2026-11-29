@@ -9,17 +9,17 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 
 const BADGE_VARIANTS: Record<BadgeVariant, string> = {
   active:
-    'bg-[#0866F5]/22 text-[#93C5FD] border border-[#3898FF]/45 shadow-[0_0_12px_rgba(8,102,245,0.22)]',
+    'bg-[#2563EB]/14 text-[#93C5FD] border border-[#3B82F6]/30',
   inactive:
-    'bg-[#12213D]/70 text-gio-text-muted border border-gio-border',
+    'bg-white/[0.04] text-gio-text-muted border border-white/[0.08]',
   success:
-    'bg-[#018D3E]/25 text-[#35D07F] border border-[#20C997]/45 shadow-[0_0_12px_rgba(32,201,151,0.2)]',
+    'bg-[#16A34A]/14 text-[#4ADE80] border border-[#22C55E]/30',
   warning:
-    'bg-[#F5B942]/16 text-[#FCD34D] border border-[#F5B942]/40',
+    'bg-[#F59E0B]/12 text-[#FBBF24] border border-[#F59E0B]/30',
   danger:
-    'bg-[#F05262]/20 text-rose-300 border border-[#F05262]/45',
+    'bg-[#EF4444]/12 text-rose-300 border border-[#EF4444]/30',
   neutral:
-    'bg-[#12213D]/85 text-gio-text-secondary border border-[#3875E0]/30',
+    'bg-white/[0.05] text-gio-text-secondary border border-white/[0.1]',
 };
 
 export const Badge: React.FC<BadgeProps> = ({
@@ -32,7 +32,7 @@ export const Badge: React.FC<BadgeProps> = ({
   return (
     <span
       className={[
-        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide whitespace-nowrap shrink-0',
+        'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap shrink-0',
         BADGE_VARIANTS[variant],
         className,
       ]

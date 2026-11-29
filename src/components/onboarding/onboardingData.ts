@@ -98,18 +98,6 @@ export const TOOL_CARDS: OnboardingToolCard[] = [
     targetTab: 'draw',
   },
   {
-    id: 'comments',
-    title: 'Sorteio por Comentários',
-    shortDescription:
-      'Módulo dedicado para campanhas sociais com deduplicação, filtros por palavra-chave e menções.',
-    mechanismLabel: 'Filtros inteligentes',
-    outcomeLabel: 'Seleção limpa sem duplicidades',
-    previewBadge: 'COMENTÁRIOS PRO',
-    previewMetric: '100% Filtrado',
-    previewDetail: 'Suporta importação e conferência de regras',
-    targetTab: 'comment-pro',
-  },
-  {
     id: 'participants',
     title: 'Participantes',
     shortDescription:
@@ -213,16 +201,6 @@ export const GUIDED_TOUR_STEPS: GuidedTourStep[] = [
     anchorIds: ['section-participants', 'nav-participants'],
     targetTab: 'draw',
     fallbackHint: 'A seção de Participantes fica logo abaixo da Mesa de Sorteio, com adição rápida e edição de moedas.',
-  },
-  {
-    id: 'comment-raffle',
-    title: 'Sorteio por Comentários',
-    description:
-      'Realize sorteios a partir de comentários com controle de regras, filtragem por palavra-chave e remoção automática de duplicatas.',
-    tip: 'Ideal para ações promocionais e engajamento em redes sociais.',
-    anchorIds: ['nav-comment-pro', 'comment-pro-root'],
-    targetTab: 'comment-pro',
-    fallbackHint: 'Acesse o módulo Comentários pelo menu lateral ou drawer mobile para configurar sorteios por comentários.',
   },
   {
     id: 'chances-stats',

@@ -1,8 +1,46 @@
+# Dependencies
 node_modules/
+
+# Build & runtime outputs
 build/
 dist/
 coverage/
-.DS_Store
-*.log
-.env*
+server.js
+.vite/
+*.tsbuildinfo
+
+# Environment files (keep .env.example tracked)
+.env
+.env.*
 !.env.example
+
+# Sensitive credentials & private keys
+*.pem
+*.key
+*.p12
+*.pfx
+serviceAccountKey.json
+*service-account*.json
+*-adminsdk-*.json
+
+# Firebase local & emulator artifacts
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+pubsub-debug.log*
+emulator-data/
+
+# Local AI Studio / agent workspace directories
+.aistudio/
+.agents/
+.skills/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

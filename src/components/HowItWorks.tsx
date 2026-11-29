@@ -143,7 +143,7 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({
               step="10"
               value={testCoins}
               onChange={(e) => setTestCoins(e.target.value)}
-              className="w-full min-h-[44px] bg-gio-bg-deep border border-gio-border hover:border-gio-border-strong rounded-xl px-3.5 py-2.5 text-base text-[#7CA0FF] font-bold focus:outline-none focus:border-gio-primary tabular-nums"
+              className="w-full min-h-[44px] bg-gio-bg-deep border border-gio-border hover:border-gio-border-strong rounded-xl px-3.5 py-2.5 text-base text-[#7CA0FF] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]/65 focus:border-gio-primary tabular-nums gio-transition"
             />
           </div>
 

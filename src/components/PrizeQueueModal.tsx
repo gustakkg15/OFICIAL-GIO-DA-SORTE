@@ -155,6 +155,43 @@ export const PrizeQueueModal: React.FC<PrizeQueueModalProps> = ({
         </div>
       </form>
 
+      {/* Auto-Sequential Draw Mode Settings */}
+      <div className="bg-gio-bg-deep border border-gio-border rounded-xl p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <span className="text-xs font-bold text-gio-text-primary block">Sorteio Sequencial Automático (Modo Drum)</span>
+            <span className="text-[11px] text-gio-text-secondary block">
+              Sortear automaticamente o próximo prêmio da fila após cada conclusão.
+            </span>
+          </div>
+          <label className="relative inline-flex items-center cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean(settings.autoSequentialPrizes)}
+              onChange={(e) => onUpdateSettings({ autoSequentialPrizes: e.target.checked })}
+              className="sr-only peer"
+            />
+            <div className="w-11 h-6 bg-gio-surface-elevated peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gio-primary"></div>
+          </label>
+        </div>
+
+        {settings.autoSequentialPrizes && (
+          <div className="pt-2 border-t border-gio-border flex items-center justify-between gap-3">
+            <span className="text-xs text-gio-text-secondary">Atraso entre prêmios:</span>
+            <select
+              value={settings.sequentialPrizeDelayMs || 2500}
+              onChange={(e) => onUpdateSettings({ sequentialPrizeDelayMs: Number(e.target.value) })}
+              className="min-h-[36px] bg-gio-surface-elevated border border-gio-border-strong rounded-lg px-3 text-xs text-gio-text-primary focus:outline-none focus:border-[#7CA0FF]"
+            >
+              <option value={1500}>1.5 segundos (Rápido)</option>
+              <option value={2500}>2.5 segundos (Recomendado)</option>
+              <option value={4000}>4.0 segundos (Com suspense)</option>
+              <option value={6000}>6.0 segundos (Pausa longa)</option>
+            </select>
+          </div>
+        )}
+      </div>
+
       {/* Prize Queue List */}
       <div className="space-y-2">
         <span className="text-xs font-semibold text-gio-text-secondary block">Fila de Prêmios Cadastrados:</span>

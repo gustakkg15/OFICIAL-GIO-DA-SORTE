@@ -116,7 +116,6 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
     if (tabId === 'search') return t.nav.tabTitles.search;
     if (tabId === 'stats') return t.nav.tabTitles.stats;
     if (tabId === 'history') return t.nav.tabTitles.history;
-    if (tabId === 'comment-pro') return t.nav.tabTitles.commentPro;
     if (tabId === 'help') return t.nav.howItWorks;
     if (tabId === 'support') return t.nav.supportAndHelp;
     if (stageAction === 'presentation') return t.nav.presentationMode;
@@ -143,18 +142,18 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: prefersReducedMotion ? 0.12 : 0.22, ease: [0.23, 1, 0.32, 1] }}
-              className="fixed inset-0 bg-[#030816]/82 backdrop-blur-md"
+              transition={{ duration: prefersReducedMotion ? 0.12 : 0.2, ease: [0.23, 1, 0.32, 1] }}
+              className="fixed inset-0 bg-black/75 backdrop-blur-xs"
             />
 
-            {/* Luminous Slide-over Panel */}
+            {/* Slide-over Panel */}
             <motion.div
               ref={drawerRef}
               tabIndex={-1}
               initial={
                 prefersReducedMotion
                   ? { opacity: 0 }
-                  : { transform: 'translateX(-100%)', opacity: 0.92 }
+                  : { transform: 'translateX(-100%)', opacity: 0.94 }
               }
               animate={
                 prefersReducedMotion
@@ -170,18 +169,18 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
                       transition: { duration: 0.2, ease: [0.32, 0.72, 0, 1] },
                     }
               }
-              transition={{ duration: prefersReducedMotion ? 0.14 : 0.28, ease: [0.32, 0.72, 0, 1] }}
-              className="relative z-10 w-[296px] max-w-[86vw] h-full bg-[#071129]/96 backdrop-blur-2xl border-r border-[#3B7CEB]/40 shadow-[var(--gio-shadow-lg)] flex flex-col focus:outline-none overscroll-contain"
+              transition={{ duration: prefersReducedMotion ? 0.14 : 0.26, ease: [0.32, 0.72, 0, 1] }}
+              className="relative z-10 w-[290px] max-w-[86vw] h-full bg-[#0C0E14] border-r border-white/[0.1] shadow-[var(--gio-shadow-lg)] flex flex-col focus:outline-none overscroll-contain"
             >
               {/* Drawer Header */}
-              <div className="pt-[env(safe-area-inset-top)] border-b border-white/10 shrink-0">
+              <div className="pt-[env(safe-area-inset-top)] border-b border-white/[0.08] shrink-0">
                 <div className="h-16 px-4 flex items-center justify-between gap-2">
                   <GioLogo size="sm" />
                   <button
                     type="button"
                     onClick={onClose}
                     aria-label={t.common.close}
-                    className="min-w-[44px] min-h-[44px] rounded-full text-gio-text-secondary hover:text-white hover:bg-white/10 active:scale-[0.95] flex items-center justify-center gio-transition cursor-pointer"
+                    className="min-w-[40px] min-h-[40px] rounded-lg text-gio-text-secondary hover:text-gio-text-primary hover:bg-white/[0.08] active:scale-[0.96] flex items-center justify-center gio-transition cursor-pointer"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -190,16 +189,16 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
 
               {/* Public Raffle Code shortcut */}
               {cleanCode && (
-                <div className="px-4 py-2.5 border-b border-white/10 bg-[#050D20]/70 flex items-center justify-between gap-2 min-w-0">
-                  <span className="text-[11px] font-semibold text-gio-text-secondary truncate">{t.nav.publicCode}</span>
+                <div className="px-4 py-2.5 border-b border-white/[0.08] bg-gio-bg-deep flex items-center justify-between gap-2 min-w-0">
+                  <span className="text-[11px] font-medium text-gio-text-secondary truncate">{t.nav.publicCode}</span>
                   <button
                     type="button"
                     onClick={handleCopyCode}
-                    className="min-h-[44px] px-3 py-1.5 rounded-full bg-[#12213D] border border-[#3875E0]/45 text-xs font-mono font-bold text-[#7CA0FF] active:scale-[0.96] gio-transition inline-flex items-center gap-1.5 shrink-0 max-w-full cursor-pointer"
+                    className="min-h-[34px] px-2.5 py-1 rounded-lg bg-gio-surface border border-white/[0.1] hover:border-white/[0.18] text-xs font-mono font-semibold text-[#60A5FA] active:scale-[0.97] gio-transition inline-flex items-center gap-1.5 shrink-0 max-w-full cursor-pointer"
                   >
                     <span className="truncate">#{cleanCode}</span>
                     {copiedCode ? (
-                      <Check className="w-3.5 h-3.5 text-[#35D07F] shrink-0" />
+                      <Check className="w-3.5 h-3.5 text-[#4ADE80] shrink-0" />
                     ) : (
                       <Copy className="w-3.5 h-3.5 shrink-0" />
                     )}
@@ -208,25 +207,25 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
               )}
 
               {/* Quick 3-Language Switcher Row */}
-              <div className="px-4 py-2.5 border-b border-white/10 bg-[#061129]/70 flex items-center justify-between gap-2 min-w-0">
-                <span className="text-[11px] font-semibold text-[#9FB3D1] truncate">{t.common.language}</span>
+              <div className="px-4 py-2.5 border-b border-white/[0.08] bg-gio-bg-deep/60 flex items-center justify-between gap-2 min-w-0">
+                <span className="text-[11px] font-medium text-gio-text-secondary truncate">{t.common.language}</span>
                 <div className="shrink-0">
                   <LanguageSelector variant="compact" />
                 </div>
               </div>
 
               {/* Navigation Groups */}
-              <nav aria-label="Mobile Menu" className="flex-1 overflow-y-auto overscroll-contain px-3 py-4 space-y-5">
+              <nav aria-label="Mobile Menu" className="flex-1 overflow-y-auto overscroll-contain px-3 py-4 space-y-4">
           {NAV_GROUPS.map((group) => (
-            <div key={group.id} className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-gio-text-muted">
+            <div key={group.id} className="space-y-0.5">
+              <div className="px-2.5 pb-1 text-[11px] font-medium text-gio-text-muted">
                 {group.id === 'palco'
                   ? t.nav.stageAndLives
                   : group.id === 'sistema'
                   ? t.nav.needHelp
                   : t.nav.dashboard}
               </div>
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {group.items.map((item) => {
                   const isActive = Boolean(item.tabId && activeTab === item.tabId);
                   const badgeText =
@@ -265,7 +264,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
                   onClose();
                   onOpenLatestCertificate();
                 }}
-                className="w-full min-h-[44px] px-3.5 rounded-2xl gio-gradient-success border border-[#35D07F]/50 text-white text-xs font-extrabold flex items-center gap-2.5 shadow-[0_6px_18px_rgba(1,141,62,0.3)] active:scale-[0.98] gio-transition cursor-pointer"
+                className="w-full min-h-[42px] px-3 rounded-lg bg-[#16A34A]/14 hover:bg-[#16A34A]/22 border border-[#22C55E]/30 text-[#4ADE80] text-xs font-semibold flex items-center gap-2.5 active:scale-[0.985] gio-transition cursor-pointer"
               >
                 <FileBadge2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="truncate">Certificado do Vencedor (PDF)</span>
@@ -281,9 +280,9 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
                   onClose();
                   onOpenOnboarding();
                 }}
-                className="w-full min-h-[44px] px-3.5 rounded-2xl bg-[#00D2FF]/10 hover:bg-[#00D2FF]/18 border border-[#00D2FF]/35 text-[#E2F6FF] text-xs font-bold flex items-center gap-2.5 active:scale-[0.98] gio-transition cursor-pointer"
+                className="w-full min-h-[42px] px-3 rounded-lg bg-gio-surface hover:bg-gio-surface-elevated border border-white/[0.1] text-gio-text-primary text-xs font-semibold flex items-center gap-2.5 active:scale-[0.985] gio-transition cursor-pointer"
               >
-                <Compass className="w-4 h-4 text-[#00D2FF] shrink-0" aria-hidden="true" />
+                <Compass className="w-4 h-4 text-[#60A5FA] shrink-0" aria-hidden="true" />
                 <span className="truncate">Abrir Tutorial &amp; Tour Guiado</span>
               </button>
             </div>
@@ -291,7 +290,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
         </nav>
 
         {/* Footer Account Card */}
-        <div className="p-3 border-t border-white/10 bg-[#050D20]/80 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="p-3 border-t border-white/[0.08] bg-gio-bg-deep pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <UserProfileCard
             currentUser={currentUser}
             syncStatus={syncStatus}

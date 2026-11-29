@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import {
   Participant,
   RaffleSettings,
@@ -7,7 +7,12 @@ import {
   RaffleWorkspace,
   MesaViewMode,
   ComputedRaffle,
+  SequentialTransitionState,
 } from './types';
+import {
+  getActiveSequentialContext,
+  resolveSequentialNextStep,
+} from './utils/sequentialDraw';
 import { fetchPublicRaffle } from './utils/publicRaffle';
 import { isSafeImageUrl } from './utils/security';
 import {
@@ -48,28 +53,12 @@ import {
 } from './components/navigation';
 import { DrawSection } from './components/DrawSection';
 import { ParticipantManager } from './components/ParticipantManager';
-import { TicketSearch } from './components/TicketSearch';
-import { StatsProbabilities } from './components/StatsProbabilities';
-import { HowItWorks } from './components/HowItWorks';
-import { PresentationModal } from './components/PresentationModal';
-import { PrintSheetModal } from './components/PrintSheetModal';
-import { BattleRoyaleModal } from './components/BattleRoyaleModal';
-import { VictoryCardModal } from './components/VictoryCardModal';
-import { WinnerCertificateModal } from './components/WinnerCertificateModal';
-import { MonteCarloModal } from './components/MonteCarloModal';
-import { PrizeQueueModal } from './components/PrizeQueueModal';
-import { ObsOverlayModal } from './components/ObsOverlayModal';
-import { AccountModal } from './components/AccountModal';
-import { RaffleFinderModal } from './components/RaffleFinderModal';
-import { SupportTab } from './components/SupportTab';
-import { LegalDocsModal, LegalTabId } from './components/LegalDocsModal';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
-import {
-  OnboardingModal,
-  OnboardingTourOverlay,
-  ContextualTipBanner,
-  type FirstRaffleSetupPayload,
-} from './components/onboarding';
+import { ContextualTipBanner } from './components/onboarding/ContextualTipBanner';
+import type { FirstRaffleSetupPayload } from './components/onboarding/OnboardingModal';
+import type { LegalTabId } from './components/LegalDocsModal';
+import type { MultiDrawSlotState } from './components/MultiRaffleArena';
+import type { RaffleWorkspaceFormValues } from './components/RaffleWorkspaceModal';
 import {
   loadOnboardingState,
   saveOnboardingState,
@@ -92,29 +81,102 @@ import {
   saveConsent,
 } from './utils/privacyConsent';
 import { DrawCelebrationOverlay } from './components/DrawCelebrationOverlay';
-import { DrawHistoryTab } from './components/DrawHistoryTab';
-import { CommentRaffleProModule } from './components/commentPro/CommentRaffleProModule';
-import { MultiRaffleBar } from './components/MultiRaffleBar';
-import { MultiRaffleArena, MultiDrawSlotState } from './components/MultiRaffleArena';
-import {
-  RaffleWorkspaceModal,
-  RaffleWorkspaceFormValues,
-  RAFFLE_ACCENT_PRESETS,
-} from './components/RaffleWorkspaceModal';
-import {
-  DashboardHeroBanner,
-  OfficialStageCompanionCard,
-  KpiSparklineStrip,
-  PerformanceAreaChart,
-  RaffleStatusDonut,
-  MobileAssetsSparkCard,
-  LiveRaffleSpotlightCard,
-  LatestWinnerCard,
-  RecentRafflesTable,
-  MobileHeroStage,
-  type KpiMetricItem,
-} from './components/dashboard';
-import { ChevronRight } from 'lucide-react';
+import { RaffleSummaryStrip } from './components/RaffleSummaryStrip';
+import { RecentWinnersCard } from './components/RecentWinnersCard';
+import { Sparkles, Users } from 'lucide-react';
+
+// Route-level & modal-level code splitting to keep the initial draw stage lean and 60fps
+const TicketSearch = lazy(() =>
+  import('./components/TicketSearch').then((m) => ({ default: m.TicketSearch }))
+);
+const StatsProbabilities = lazy(() =>
+  import('./components/StatsProbabilities').then((m) => ({ default: m.StatsProbabilities }))
+);
+const DrawHistoryTab = lazy(() =>
+  import('./components/DrawHistoryTab').then((m) => ({ default: m.DrawHistoryTab }))
+);
+const HowItWorks = lazy(() =>
+  import('./components/HowItWorks').then((m) => ({ default: m.HowItWorks }))
+);
+const SupportTab = lazy(() =>
+  import('./components/SupportTab').then((m) => ({ default: m.SupportTab }))
+);
+const MultiRaffleArena = lazy(() =>
+  import('./components/MultiRaffleArena').then((m) => ({ default: m.MultiRaffleArena }))
+);
+const PresentationModal = lazy(() =>
+  import('./components/PresentationModal').then((m) => ({ default: m.PresentationModal }))
+);
+const PrintSheetModal = lazy(() =>
+  import('./components/PrintSheetModal').then((m) => ({ default: m.PrintSheetModal }))
+);
+const BattleRoyaleModal = lazy(() =>
+  import('./components/BattleRoyaleModal').then((m) => ({ default: m.BattleRoyaleModal }))
+);
+const VictoryCardModal = lazy(() =>
+  import('./components/VictoryCardModal').then((m) => ({ default: m.VictoryCardModal }))
+);
+const WinnerCertificateModal = lazy(() =>
+  import('./components/WinnerCertificateModal').then((m) => ({ default: m.WinnerCertificateModal }))
+);
+const MonteCarloModal = lazy(() =>
+  import('./components/MonteCarloModal').then((m) => ({ default: m.MonteCarloModal }))
+);
+const PrizeQueueModal = lazy(() =>
+  import('./components/PrizeQueueModal').then((m) => ({ default: m.PrizeQueueModal }))
+);
+const ObsOverlayModal = lazy(() =>
+  import('./components/ObsOverlayModal').then((m) => ({ default: m.ObsOverlayModal }))
+);
+const AccountModal = lazy(() =>
+  import('./components/AccountModal').then((m) => ({ default: m.AccountModal }))
+);
+const RaffleFinderModal = lazy(() =>
+  import('./components/RaffleFinderModal').then((m) => ({ default: m.RaffleFinderModal }))
+);
+const LegalDocsModal = lazy(() =>
+  import('./components/LegalDocsModal').then((m) => ({ default: m.LegalDocsModal }))
+);
+const SettingsBackupModal = lazy(() =>
+  import('./components/SettingsBackupModal').then((m) => ({ default: m.SettingsBackupModal }))
+);
+const PrizeConfigModal = lazy(() =>
+  import('./components/PrizeConfigModal').then((m) => ({ default: m.PrizeConfigModal }))
+);
+const RaffleWorkspaceModal = lazy(() =>
+  import('./components/RaffleWorkspaceModal').then((m) => ({ default: m.RaffleWorkspaceModal }))
+);
+const OnboardingModal = lazy(() =>
+  import('./components/onboarding/OnboardingModal').then((m) => ({ default: m.OnboardingModal }))
+);
+const OnboardingTourOverlay = lazy(() =>
+  import('./components/onboarding/OnboardingTourOverlay').then((m) => ({
+    default: m.OnboardingTourOverlay,
+  }))
+);
+
+const DEFAULT_RAFFLE_ACCENT_HEXES = [
+  '#0131CD',
+  '#018D3E',
+  '#D97706',
+  '#E11D48',
+  '#7C3AED',
+  '#0891B2',
+  '#64748B',
+] as const;
+
+const TabLoadingFallback: React.FC = () => (
+  <div
+    role="status"
+    aria-label="Carregando seção"
+    className="min-h-[260px] rounded-[var(--gio-radius-lg)] border border-[#244482]/40 bg-[#061026]/70 flex items-center justify-center p-8"
+  >
+    <div className="flex items-center gap-3 text-xs font-semibold text-[#9FB3D1]">
+      <span className="w-4 h-4 rounded-full border-2 border-[#39A9FF]/30 border-t-[#39A9FF] animate-spin" />
+      <span>Carregando módulo...</span>
+    </div>
+  </div>
+);
 
 export interface PrivateRaffleSnapshot {
   uid: string;
@@ -210,7 +272,7 @@ function loadInitialWorkspaces(): { raffles: RaffleWorkspace[]; activeRaffleId: 
               : idx === 0
                 ? 'default'
                 : generateSafeRaffleId();
-            const fallbackPreset = RAFFLE_ACCENT_PRESETS[idx % RAFFLE_ACCENT_PRESETS.length].hex;
+            const fallbackPreset = DEFAULT_RAFFLE_ACCENT_HEXES[idx % DEFAULT_RAFFLE_ACCENT_HEXES.length];
             return {
               id,
               name:
@@ -546,6 +608,13 @@ export default function App() {
   const multiDrawStatesRef = useRef<Record<string, MultiDrawSlotState>>(multiDrawStates);
   multiDrawStatesRef.current = multiDrawStates;
   const multiDrawingRefs = useRef<Record<string, boolean>>({});
+  const multiDrawRafsRef = useRef<Map<string, number>>(new Map());
+  const localPersistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingLocalPersistRef = useRef<{
+    raffles: RaffleWorkspace[];
+    activeRaffleId: string;
+    ownerUid: string | null;
+  } | null>(null);
   const raffleSummaryCacheRef = useRef<
     Map<
       string,
@@ -568,6 +637,8 @@ export default function App() {
   }, [raffles, activeRaffleId]);
 
   const settings = activeRaffle.settings;
+  const settingsRef = useRef<RaffleSettings>(settings);
+  settingsRef.current = settings;
   const participants = activeRaffle.participants;
   const winners = activeRaffle.winners;
 
@@ -648,7 +719,10 @@ export default function App() {
   const [signOutRequestSeq, setSignOutRequestSeq] = useState(0);
   const [syncStatus, setSyncStatus] = useState<'synced' | 'saving' | 'offline' | 'error'>('synced');
 
-  // Interactive Modals State
+  // Interactive Modals & Mobile Workspace State
+  const [mobileWorkspaceTab, setMobileWorkspaceTab] = useState<'draw' | 'participants'>('draw');
+  const [isPrizeModalOpen, setIsPrizeModalOpen] = useState(false);
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [isPresentationOpen, setIsPresentationOpen] = useState(false);
   const [isPrintSheetOpen, setIsPrintSheetOpen] = useState(false);
   const [isBattleRoyaleOpen, setIsBattleRoyaleOpen] = useState(false);
@@ -761,7 +835,7 @@ export default function App() {
 
   const handleApplyFirstRaffleSetup = useCallback((payload: FirstRaffleSetupPayload) => {
     if (payload.raffleType === 'comments') {
-      setActiveTab('comment-pro');
+      setActiveTab('draw');
       return;
     }
 
@@ -829,16 +903,84 @@ export default function App() {
   });
   const [drawProgress, setDrawProgress] = useState<number>(0);
   const [displayCandidateName, setDisplayCandidateName] = useState<string>('');
+  const [drawingPrizeName, setDrawingPrizeName] = useState<string>('');
   const [showDrawOverlay, setShowDrawOverlay] = useState(false);
   const [celebrationWinner, setCelebrationWinner] = useState<Winner | null>(null);
+  const [sequentialTransition, setSequentialTransition] =
+    useState<SequentialTransitionState | null>(null);
+  const sequentialIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sequentialNextPrizeRef = useRef<{ name: string; raffleId: string } | null>(null);
+  const drumRafRef = useRef<number | null>(null);
   const isStageFullscreenOpenRef = useRef(false);
   isStageFullscreenOpenRef.current = isPresentationOpen || isObsOverlayOpen || isBattleRoyaleOpen;
 
-  useEffect(() => {
-    return () => {
-      stopWinnerConfetti();
-    };
+  const cancelSequentialTransition = useCallback(() => {
+    if (sequentialIntervalRef.current !== null) {
+      clearInterval(sequentialIntervalRef.current);
+      sequentialIntervalRef.current = null;
+    }
+    sequentialNextPrizeRef.current = null;
+    setSequentialTransition(null);
   }, []);
+
+  const cancelPendingLocalPersist = useCallback(() => {
+    if (localPersistTimerRef.current !== null) {
+      clearTimeout(localPersistTimerRef.current);
+      localPersistTimerRef.current = null;
+    }
+    pendingLocalPersistRef.current = null;
+  }, []);
+
+  const flushPendingLocalPersist = useCallback(() => {
+    if (localPersistTimerRef.current !== null) {
+      clearTimeout(localPersistTimerRef.current);
+      localPersistTimerRef.current = null;
+    }
+    const pending = pendingLocalPersistRef.current;
+    if (pending) {
+      pendingLocalPersistRef.current = null;
+      persistLocalRafflesState(pending.raffles, pending.activeRaffleId, pending.ownerUid);
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePageHide = () => flushPendingLocalPersist();
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('beforeunload', handlePageHide);
+
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('beforeunload', handlePageHide);
+      flushPendingLocalPersist();
+      stopWinnerConfetti();
+      if (drumRafRef.current !== null) {
+        cancelAnimationFrame(drumRafRef.current);
+        drumRafRef.current = null;
+      }
+      multiDrawRafsRef.current.forEach((rafId) => cancelAnimationFrame(rafId));
+      multiDrawRafsRef.current.clear();
+      if (sequentialIntervalRef.current !== null) {
+        clearInterval(sequentialIntervalRef.current);
+        sequentialIntervalRef.current = null;
+      }
+    };
+  }, [flushPendingLocalPersist]);
+
+  // Cancel any pending sequential countdown if user switches room, leaves drum mode, or disables auto-sequence
+  useEffect(() => {
+    if (
+      sequentialTransition?.status === 'countdown' &&
+      (settings.drawMode !== 'drum' || !settings.autoSequentialPrizes)
+    ) {
+      cancelSequentialTransition();
+    }
+  }, [
+    activeRaffleId,
+    settings.drawMode,
+    settings.autoSequentialPrizes,
+    sequentialTransition?.status,
+    cancelSequentialTransition,
+  ]);
 
   // Isolated External Public Raffle Consultation State (Alternative C — Hybrid Architecture)
   const [externalRaffle, setExternalRaffle] = useState<PublicRaffle | null>(null);
@@ -1056,6 +1198,7 @@ export default function App() {
       const authSeq = ++authSeqRef.current;
       cloudOpSeqRef.current += 1;
       cancelPendingCloudSave();
+      cancelPendingLocalPersist();
       pendingPrivateSnapshotRef.current = null;
       isCloudHydratedRef.current = false;
       hydratedUidRef.current = null;
@@ -1132,7 +1275,7 @@ export default function App() {
             const nextWinners: Winner[] =
               data && Array.isArray(data.winners) ? data.winners : [];
             const fallbackPreset =
-              RAFFLE_ACCENT_PRESETS[loadedRaffles.length % RAFFLE_ACCENT_PRESETS.length].hex;
+              DEFAULT_RAFFLE_ACCENT_HEXES[loadedRaffles.length % DEFAULT_RAFFLE_ACCENT_HEXES.length];
 
             loadedRaffles.push({
               id: docSnap.id,
@@ -1203,7 +1346,7 @@ export default function App() {
     });
 
     return () => unsubscribe();
-  }, [cancelPendingCloudSave]);
+  }, [cancelPendingCloudSave, cancelPendingLocalPersist]);
 
   // Manual Save to Cloud Function (strictly protected against external raffle writes, unhydrated sessions, and stale contexts)
   const saveToCloud = useCallback(async () => {
@@ -1264,7 +1407,7 @@ export default function App() {
           const nextWinners: Winner[] =
             data && Array.isArray(data.winners) ? data.winners : [];
           const fallbackPreset =
-            RAFFLE_ACCENT_PRESETS[loadedRaffles.length % RAFFLE_ACCENT_PRESETS.length].hex;
+            DEFAULT_RAFFLE_ACCENT_HEXES[loadedRaffles.length % DEFAULT_RAFFLE_ACCENT_HEXES.length];
 
           loadedRaffles.push({
             id: docSnap.id,
@@ -1304,6 +1447,7 @@ export default function App() {
         setRaffles(loadedRaffles);
         setActiveRaffleId(nextActive.id);
         setDisplayNumber(nextActive.winners.length > 0 ? nextActive.winners[0].number : '?');
+        cancelPendingLocalPersist();
         persistLocalRafflesState(loadedRaffles, nextActive.id, targetUid);
         isCloudHydratedRef.current = true;
         hydratedUidRef.current = targetUid;
@@ -1320,7 +1464,7 @@ export default function App() {
       }
       handleFirestoreError(error, OperationType.LIST, rafflesPath);
     }
-  }, [currentUser]);
+  }, [currentUser, cancelPendingLocalPersist]);
 
   // Persistent storage local auto-save & debounced cloud save (strictly private organizer state)
   useEffect(() => {
@@ -1339,7 +1483,24 @@ export default function App() {
       return;
     }
 
-    persistLocalRafflesState(raffles, activeRaffleId, localOwnerUidRef.current);
+    // Debounce localStorage serialization to keep main thread smooth during rapid edits & draws,
+    // with synchronous pagehide/beforeunload/unmount flush preventing any data loss.
+    pendingLocalPersistRef.current = {
+      raffles,
+      activeRaffleId,
+      ownerUid: localOwnerUidRef.current,
+    };
+    if (localPersistTimerRef.current !== null) {
+      clearTimeout(localPersistTimerRef.current);
+    }
+    localPersistTimerRef.current = setTimeout(() => {
+      localPersistTimerRef.current = null;
+      const pending = pendingLocalPersistRef.current;
+      if (pending) {
+        pendingLocalPersistRef.current = null;
+        persistLocalRafflesState(pending.raffles, pending.activeRaffleId, pending.ownerUid);
+      }
+    }, 250);
 
     // Debounce cloud save ONLY if logged in, hydrated for current UID, and private state actually changed
     if (
@@ -1575,15 +1736,67 @@ export default function App() {
 
   // Traditional Ticket Draw execution
   const drawingRef = useRef(false);
-  const handleDraw = useCallback(() => {
+  const handleDrawRef = useRef<((overridePrizeName?: string) => void) | null>(null);
+
+  const launchNextSequentialPrize = useCallback(() => {
+    const pending = sequentialNextPrizeRef.current;
+    if (!pending || drawingRef.current) return;
+
+    if (sequentialIntervalRef.current !== null) {
+      clearInterval(sequentialIntervalRef.current);
+      sequentialIntervalRef.current = null;
+    }
+    sequentialNextPrizeRef.current = null;
+    setSequentialTransition(null);
+
+    if (pending.raffleId !== activeRaffleIdRef.current) return;
+
+    setRaffles((prev) =>
+      prev.map((r) =>
+        r.id === pending.raffleId
+          ? {
+              ...r,
+              settings: {
+                ...r.settings,
+                currentPrize: pending.name,
+                prizeName: pending.name,
+              },
+              updatedAt: Date.now(),
+            }
+          : r
+      )
+    );
+
+    if (settingsRef.current.soundEnabled !== false) {
+      playTick(1.45);
+    }
+    handleDrawRef.current?.(pending.name);
+  }, []);
+
+  const handleDraw = useCallback((overridePrizeName?: unknown) => {
     if (drawingRef.current || isDrawing) return;
     const pool = computed.eligibleTickets;
     if (pool.length === 0) return;
+
+    // Clear any lingering sequential transition countdown before spinning
+    if (sequentialIntervalRef.current !== null) {
+      clearInterval(sequentialIntervalRef.current);
+      sequentialIntervalRef.current = null;
+    }
+    sequentialNextPrizeRef.current = null;
+    setSequentialTransition(null);
+
+    const liveSettings = settingsRef.current;
+    const resolvedPrizeName =
+      typeof overridePrizeName === 'string' && overridePrizeName.trim()
+        ? overridePrizeName.trim()
+        : liveSettings.currentPrize || liveSettings.prizeName || 'Prêmio Oficial';
 
     drawingRef.current = true;
     setIsDrawing(true);
     setDrawProgress(0);
     setDisplayCandidateName('');
+    setDrawingPrizeName(resolvedPrizeName);
     if (!isStageFullscreenOpenRef.current) {
       setCelebrationWinner(null);
       setShowDrawOverlay(true);
@@ -1593,15 +1806,24 @@ export default function App() {
     const chosenTicket = pool[winningIndex];
     const targetRaffleId = activeRaffleIdRef.current;
 
-    const duration = settings.spinDuration || 3000;
-    const startTime = Date.now();
+    const duration = liveSettings.spinDuration || 3000;
+    const startTime = performance.now();
+    let lastSwapAt = startTime - 50;
+    let lastProgressAt = startTime;
     let tickCount = 0;
 
-    const tick = () => {
-      const elapsed = Date.now() - startTime;
+    if (drumRafRef.current !== null) {
+      cancelAnimationFrame(drumRafRef.current);
+      drumRafRef.current = null;
+    }
+
+    const step = (now: number) => {
+      const elapsed = now - startTime;
       const progress = Math.min(1, elapsed / duration);
 
       if (progress >= 1) {
+        drumRafRef.current = null;
+        const latestSettings = settingsRef.current;
         setDrawProgress(1);
         setDisplayNumber(chosenTicket.number);
         setDisplayCandidateName(chosenTicket.name);
@@ -1613,9 +1835,25 @@ export default function App() {
           participantId: chosenTicket.participantId,
           name: chosenTicket.name,
           number: chosenTicket.number,
-          prize: settings.currentPrize || 'Prêmio Oficial',
+          prize: resolvedPrizeName,
           drawnAt: Date.now(),
         };
+
+        const remainingEligibleCount = latestSettings.exclude
+          ? pool.filter((ticket) => ticket.participantId !== chosenTicket.participantId).length
+          : pool.length;
+
+        const nextSequential = resolveSequentialNextStep({
+          drawMode: latestSettings.drawMode,
+          autoSequentialPrizes: latestSettings.autoSequentialPrizes,
+          prizes: latestSettings.prizes,
+          currentPrizeName: resolvedPrizeName,
+          remainingEligibleCount,
+          sequentialPrizeDelayMs: latestSettings.sequentialPrizeDelayMs,
+          now: Date.now(),
+        });
+
+        const hasQueuedNextDraw = nextSequential?.status === 'countdown';
 
         setRaffles((prev) =>
           prev.map((r) =>
@@ -1623,7 +1861,10 @@ export default function App() {
               ? {
                   ...r,
                   winners: [newWinner, ...r.winners],
-                  participants: r.settings.clearParticipantsOnFinish ? [] : r.participants,
+                  participants:
+                    r.settings.clearParticipantsOnFinish && !hasQueuedNextDraw
+                      ? []
+                      : r.participants,
                   updatedAt: Date.now(),
                 }
               : r
@@ -1633,39 +1874,105 @@ export default function App() {
           setCelebrationWinner(newWinner);
           setShowDrawOverlay(true);
         }
-        if (settings.soundEnabled !== false) {
-          playWinnerFanfare(settings.winnerSound);
+        if (latestSettings.soundEnabled !== false) {
+          playWinnerFanfare(latestSettings.winnerSound);
         }
         triggerHaptic('success');
         fireWinnerConfetti();
+
+        if (nextSequential?.status === 'countdown' && nextSequential.nextPrizeName) {
+          const startedAt = Date.now();
+          const delayMs = nextSequential.delayMs;
+          sequentialNextPrizeRef.current = {
+            name: nextSequential.nextPrizeName,
+            raffleId: targetRaffleId,
+          };
+          setSequentialTransition({
+            ...nextSequential,
+            startedAt,
+            remainingMs: delayMs,
+          });
+
+          sequentialIntervalRef.current = setInterval(() => {
+            const remaining = Math.max(0, delayMs - (Date.now() - startedAt));
+            if (remaining <= 0) {
+              launchNextSequentialPrize();
+            } else {
+              setSequentialTransition((prev) =>
+                prev && prev.status === 'countdown' ? { ...prev, remainingMs: remaining } : prev
+              );
+            }
+          }, 50);
+        } else if (nextSequential?.status === 'completed') {
+          setSequentialTransition(nextSequential);
+        }
         return;
       }
 
-      const randomTicket = pool[secureRandomInt(pool.length)];
-      setDrawProgress(progress);
-      setDisplayNumber(randomTicket.number);
-      setDisplayCandidateName(randomTicket.name);
+      const swapInterval = 35 + Math.pow(progress, 2.5) * 220;
+      if (now - lastSwapAt >= swapInterval) {
+        const randomTicket = pool[secureRandomInt(pool.length)];
+        setDisplayNumber(randomTicket.number);
+        setDisplayCandidateName(randomTicket.name);
+        if (!isStageFullscreenOpenRef.current) {
+          setDrawProgress(progress);
+        }
+        lastSwapAt = now;
+        lastProgressAt = now;
 
-      tickCount++;
-      if (tickCount % 2 === 0) {
-        playTick(1 + progress * 0.4);
+        tickCount++;
+        if (tickCount % 2 === 0 && settingsRef.current.soundEnabled !== false) {
+          playTick(1 + progress * 0.4);
+        }
+      } else if (!isStageFullscreenOpenRef.current && now - lastProgressAt >= 48) {
+        setDrawProgress(progress);
+        lastProgressAt = now;
       }
 
-      const nextDelay = 35 + Math.pow(progress, 2.5) * 220;
-      setTimeout(tick, nextDelay);
+      drumRafRef.current = requestAnimationFrame(step);
     };
 
-    tick();
-  }, [isDrawing, computed.eligibleTickets, settings.spinDuration, settings.currentPrize, settings.winnerSound, settings.soundEnabled]);
+    drumRafRef.current = requestAnimationFrame(step);
+  }, [isDrawing, computed.eligibleTickets, launchNextSequentialPrize]);
+
+  useEffect(() => {
+    handleDrawRef.current = handleDraw;
+  }, [handleDraw]);
+
+  const activeSequentialContext = useMemo(
+    () =>
+      getActiveSequentialContext({
+        drawMode: settings.drawMode,
+        autoSequentialPrizes: settings.autoSequentialPrizes,
+        prizes: settings.prizes,
+        currentPrizeName:
+          (isDrawing && drawingPrizeName) ||
+          settings.currentPrize ||
+          settings.prizeName ||
+          'Prêmio Oficial',
+        sequentialPrizeDelayMs: settings.sequentialPrizeDelayMs,
+      }),
+    [
+      settings.drawMode,
+      settings.autoSequentialPrizes,
+      settings.prizes,
+      settings.currentPrize,
+      settings.prizeName,
+      settings.sequentialPrizeDelayMs,
+      isDrawing,
+      drawingPrizeName,
+    ]
+  );
 
   // Multi-Raffle Workspace Management Actions (decoupled from multiDrawStates ticks via ref)
   const handleSelectRaffle = useCallback((raffleId: string) => {
     const target = rafflesRef.current.find((r) => r.id === raffleId);
     if (!target) return;
+    cancelSequentialTransition();
     setActiveRaffleId(raffleId);
     const slot = multiDrawStatesRef.current[raffleId];
     setDisplayNumber(slot?.displayNumber ?? (target.winners.length > 0 ? target.winners[0].number : '?'));
-  }, []);
+  }, [cancelSequentialTransition]);
 
   const handleSubmitWorkspaceModal = useCallback(
     (values: RaffleWorkspaceFormValues) => {
@@ -1758,7 +2065,7 @@ export default function App() {
     const source = rafflesRef.current.find((r) => r.id === raffleId);
     if (!source) return;
     const nextIdx = rafflesRef.current.length;
-    const nextColor = RAFFLE_ACCENT_PRESETS[nextIdx % RAFFLE_ACCENT_PRESETS.length].hex;
+    const nextColor = DEFAULT_RAFFLE_ACCENT_HEXES[nextIdx % DEFAULT_RAFFLE_ACCENT_HEXES.length];
     const freshCode = generateRaffleCode();
     const copyName = `${source.name} (Cópia)`;
     const cloned = createDefaultWorkspace(
@@ -1798,6 +2105,11 @@ export default function App() {
         delete copy[raffleId];
         return copy;
       });
+      const activeRaf = multiDrawRafsRef.current.get(raffleId);
+      if (activeRaf !== undefined) {
+        cancelAnimationFrame(activeRaf);
+        multiDrawRafsRef.current.delete(raffleId);
+      }
       delete multiDrawingRefs.current[raffleId];
 
       // Delete cloud doc if authenticated & hydrated
@@ -1889,7 +2201,7 @@ export default function App() {
     }
   }, []);
 
-  // Independent per-raffle draw for Simultaneous Multi-Raffle Mode
+  // Independent per-raffle draw for Simultaneous Multi-Raffle Mode (VSync requestAnimationFrame)
   const handleDrawForRaffleId = useCallback((raffleId: string) => {
     if (multiDrawingRefs.current[raffleId]) return;
     const targetRaffle = rafflesRef.current.find((r) => r.id === raffleId);
@@ -1912,14 +2224,22 @@ export default function App() {
     const winningIndex = secureRandomInt(pool.length);
     const chosenTicket = pool[winningIndex];
     const duration = Math.min(targetRaffle.settings.spinDuration || 2200, 3500);
-    const startTime = Date.now();
+    const startTime = performance.now();
+    let lastSwapAt = startTime - 50;
     let tickCount = 0;
 
-    const tick = () => {
-      const elapsed = Date.now() - startTime;
+    const existingRaf = multiDrawRafsRef.current.get(raffleId);
+    if (existingRaf !== undefined) {
+      cancelAnimationFrame(existingRaf);
+      multiDrawRafsRef.current.delete(raffleId);
+    }
+
+    const step = (now: number) => {
+      const elapsed = now - startTime;
       const progress = Math.min(1, elapsed / duration);
 
       if (progress >= 1) {
+        multiDrawRafsRef.current.delete(raffleId);
         multiDrawingRefs.current[raffleId] = false;
         setMultiDrawStates((prev) => ({
           ...prev,
@@ -1958,22 +2278,27 @@ export default function App() {
         return;
       }
 
-      const randomTicket = pool[secureRandomInt(pool.length)];
-      setMultiDrawStates((prev) => ({
-        ...prev,
-        [raffleId]: { isDrawing: true, displayNumber: randomTicket.number },
-      }));
+      const swapInterval = 45 + Math.pow(progress, 2.3) * 200;
+      if (now - lastSwapAt >= swapInterval) {
+        const randomTicket = pool[secureRandomInt(pool.length)];
+        setMultiDrawStates((prev) => ({
+          ...prev,
+          [raffleId]: { isDrawing: true, displayNumber: randomTicket.number },
+        }));
+        lastSwapAt = now;
 
-      tickCount++;
-      if (tickCount % 3 === 0) {
-        playTick(1 + progress * 0.4);
+        tickCount++;
+        if (tickCount % 3 === 0) {
+          playTick(1 + progress * 0.4);
+        }
       }
 
-      const nextDelay = 45 + Math.pow(progress, 2.3) * 200;
-      setTimeout(tick, nextDelay);
+      const nextRafId = requestAnimationFrame(step);
+      multiDrawRafsRef.current.set(raffleId, nextRafId);
     };
 
-    tick();
+    const initialRafId = requestAnimationFrame(step);
+    multiDrawRafsRef.current.set(raffleId, initialRafId);
   }, []);
 
   const handleDrawAllEligible = useCallback(() => {
@@ -2008,18 +2333,13 @@ export default function App() {
   const drawArenaSectionRef = useRef<HTMLDivElement | null>(null);
 
   const handleScrollToParticipants = useCallback(() => {
+    setMobileWorkspaceTab('participants');
     setTimeout(() => {
       participantsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
   }, []);
 
-  const handleScrollToDrawArena = useCallback(() => {
-    setTimeout(() => {
-      drawArenaSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 60);
-  }, []);
-
-  // Stable UI & workspace callbacks so memoized dashboard panels skip re-renders during live draw ticks
+  // Stable UI & workspace callbacks
   const handleOpenCreateWorkspace = useCallback(() => {
     setWorkspaceModalState({ isOpen: true, mode: 'create', target: null });
   }, []);
@@ -2036,33 +2356,17 @@ export default function App() {
     setIsObsOverlayOpen(true);
   }, []);
 
+  const handleOpenSettings = useCallback(() => {
+    setIsSettingsModalOpen(true);
+  }, []);
+
+  const handleOpenPrizeConfig = useCallback(() => {
+    setIsPrizeModalOpen(true);
+  }, []);
+
   const handleOpenHistoryTab = useCallback(() => {
     setActiveTab('history');
   }, []);
-
-  const handleOpenStatsTab = useCallback(() => {
-    setActiveTab('stats');
-  }, []);
-
-  const handleOpenSearchTab = useCallback(() => {
-    setActiveTab('search');
-  }, []);
-
-  const handleOpenMultiMode = useCallback(() => {
-    setMesaViewMode('multi');
-  }, []);
-
-  const handleToggleMesaViewMode = useCallback(() => {
-    setMesaViewMode((prev) => (prev === 'multi' ? 'single' : 'multi'));
-  }, []);
-
-  const handleSelectSlide = useCallback(
-    (idx: number) => {
-      const target = rafflesRef.current[idx];
-      if (target) handleSelectRaffle(target.id);
-    },
-    [handleSelectRaffle]
-  );
 
   const handleUpdateActiveSettings = useCallback(
     (patch: Partial<RaffleSettings>) => {
@@ -2189,151 +2493,6 @@ export default function App() {
     return map;
   }, [raffles, activeRaffle.id, computed]);
 
-  // Real derived platform-wide & active-room metrics (strictly independent of viewMode & draw ticks)
-  const dashboardMetrics = useMemo(() => {
-    let allParticipantsTotal = 0;
-    let allTicketsTotal = 0;
-    for (const r of raffles) {
-      allParticipantsTotal += r.participants.length;
-      allTicketsTotal += raffleSummariesById[r.id]?.allTickets.length ?? 0;
-    }
-
-    const activeCoinsTotal = participants.reduce((sum, p) => sum + (p.coins || 0), 0);
-
-    const sortedAllocations =
-      computed.allocations.length >= 2
-        ? [...computed.allocations]
-            .sort((a, b) => a.participant.addedAt - b.participant.addedAt)
-            .slice(-7)
-        : null;
-
-    const coinSeries = sortedAllocations
-      ? sortedAllocations.map((a) => Math.max(1, a.participant.coins))
-      : [1, Math.max(2, activeCoinsTotal || 2)];
-
-    const ticketSeries = sortedAllocations
-      ? sortedAllocations.map((a) => Math.max(1, a.assignedTickets))
-      : [1, Math.max(2, computed.allTickets.length || 2)];
-
-    const roomParticipantSeries =
-      raffles.length >= 2
-        ? raffles.slice(-7).map((r) => Math.max(1, r.participants.length))
-        : [1, Math.max(2, participants.length || 2)];
-
-    return {
-      allParticipantsTotal,
-      allTicketsTotal,
-      activeCoinsTotal,
-      coinSeries,
-      ticketSeries,
-      roomParticipantSeries,
-    };
-  }, [raffles, raffleSummariesById, participants, computed.allocations, computed.allTickets.length]);
-
-  const desktopKpis = useMemo<KpiMetricItem[]>(
-    () => [
-      {
-        id: 'active-raffles',
-        label: 'Sorteios Ativos',
-        value: raffles.length,
-        badgeText: `${raffles.length === 1 ? '1 sala ativa' : `${raffles.length} salas`}`,
-        accent: 'emerald',
-        points: dashboardMetrics.roomParticipantSeries,
-        onClick: handleToggleMesaViewMode,
-      },
-      {
-        id: 'participants',
-        label: 'Participantes',
-        value: participants.length.toLocaleString('pt-BR'),
-        badgeText:
-          dashboardMetrics.allParticipantsTotal > participants.length
-            ? `${dashboardMetrics.allParticipantsTotal} no total`
-            : 'Sala atual',
-        accent: 'blue',
-        points: dashboardMetrics.roomParticipantSeries,
-        onClick: handleScrollToParticipants,
-      },
-      {
-        id: 'tickets',
-        label: 'Bilhetes Emitidos',
-        value: computed.allTickets.length.toLocaleString('pt-BR'),
-        badgeText: `${computed.eligibleTickets.length} elegíveis`,
-        accent: 'violet',
-        points: dashboardMetrics.ticketSeries,
-        onClick: handleOpenSearchTab,
-      },
-      {
-        id: 'coins',
-        label: 'Moedas na Mesa',
-        value: dashboardMetrics.activeCoinsTotal.toLocaleString('pt-BR'),
-        badgeText: `${settings.rate} moedas/bil.`,
-        accent: 'gold',
-        points: dashboardMetrics.coinSeries,
-        onClick: handleOpenStatsTab,
-      },
-    ],
-    [
-      raffles.length,
-      participants.length,
-      computed.allTickets.length,
-      computed.eligibleTickets.length,
-      settings.rate,
-      dashboardMetrics,
-      handleToggleMesaViewMode,
-      handleScrollToParticipants,
-      handleOpenSearchTab,
-      handleOpenStatsTab,
-    ]
-  );
-
-  const mobileKpis = useMemo<KpiMetricItem[]>(
-    () => [
-      {
-        id: 'm-raffles',
-        label: 'Sorteios Ativos',
-        value: raffles.length,
-        badgeText: `${winners.length} ganh.`,
-        accent: 'emerald',
-        points: dashboardMetrics.roomParticipantSeries,
-        onClick: handleOpenMultiMode,
-      },
-      {
-        id: 'm-participants',
-        label: 'Participantes',
-        value: participants.length.toLocaleString('pt-BR'),
-        badgeText: `${dashboardMetrics.allParticipantsTotal} total`,
-        accent: 'blue',
-        points: dashboardMetrics.roomParticipantSeries,
-        onClick: handleScrollToParticipants,
-      },
-      {
-        id: 'm-tickets',
-        label: 'Bilhetes',
-        value: computed.allTickets.length.toLocaleString('pt-BR'),
-        badgeText: `${computed.eligibleTickets.length} eleg.`,
-        accent: 'violet',
-        points: dashboardMetrics.ticketSeries,
-        onClick: handleOpenSearchTab,
-      },
-    ],
-    [
-      raffles.length,
-      winners.length,
-      participants.length,
-      computed.allTickets.length,
-      computed.eligibleTickets.length,
-      dashboardMetrics,
-      handleOpenMultiMode,
-      handleScrollToParticipants,
-      handleOpenSearchTab,
-    ]
-  );
-
-  const activeRaffleIndex = useMemo(
-    () => Math.max(0, raffles.findIndex((r) => r.id === activeRaffle.id)),
-    [raffles, activeRaffle.id]
-  );
-
   const latestWinner = useMemo(() => (winners.length > 0 ? winners[0] : null), [winners]);
 
   const selectedCardContext = useMemo(() => {
@@ -2354,14 +2513,6 @@ export default function App() {
     [selectedWinnerForCertificate, raffles, activeRaffle]
   );
 
-  const handleOpenLatestWinnerResult = useCallback(() => {
-    if (latestWinner) {
-      setSelectedWinnerForCard({ winner: latestWinner, raffleId: activeRaffle.id });
-    } else {
-      setActiveTab('history');
-    }
-  }, [latestWinner, activeRaffle.id]);
-
   const handleOpenCertificateForActive = useCallback(
     (winner: Winner) => {
       setSelectedWinnerForCertificate({ winner, raffleId: activeRaffle.id });
@@ -2381,6 +2532,39 @@ export default function App() {
     () => raffleSummariesById[selectedCertRaffle.id] || computed,
     [raffleSummariesById, selectedCertRaffle.id, computed]
   );
+
+  // Memoized DrawCelebrationOverlay callbacks so React.memo skips unnecessary re-renders
+  const handleCloseDrawOverlay = useCallback(() => {
+    cancelSequentialTransition();
+    stopWinnerConfetti();
+    setShowDrawOverlay(false);
+    setCelebrationWinner(null);
+  }, [cancelSequentialTransition]);
+
+  const handleOverlayVictoryCard = useCallback(
+    (winner: Winner) => {
+      cancelSequentialTransition();
+      stopWinnerConfetti();
+      setShowDrawOverlay(false);
+      setCelebrationWinner(null);
+      setSelectedWinnerForCard({ winner, raffleId: activeRaffleIdRef.current });
+    },
+    [cancelSequentialTransition]
+  );
+
+  const handleOverlayCertificate = useCallback(
+    (winner: Winner) => {
+      cancelSequentialTransition();
+      stopWinnerConfetti();
+      setShowDrawOverlay(false);
+      setCelebrationWinner(null);
+      setSelectedWinnerForCertificate({ winner, raffleId: activeRaffleIdRef.current });
+    },
+    [cancelSequentialTransition]
+  );
+
+  const isDrawOverlayVisible =
+    showDrawOverlay && !isPresentationOpen && !isObsOverlayOpen && !isBattleRoyaleOpen;
 
   return (
     <div className="min-h-[100dvh] gio-ambient-canvas text-gio-text-primary flex flex-col xl:flex-row font-sans">
@@ -2462,21 +2646,9 @@ export default function App() {
           {/* Main Content Area */}
           <main className="flex-1 max-w-[1440px] mx-auto w-full px-3 sm:px-5 lg:px-6 xl:px-7 py-4 sm:py-5 xl:py-6 pb-28 md:pb-8">
             {activeTab === 'draw' && (
-              <div className="space-y-5 xl:space-y-6">
+              <div className="space-y-4 sm:space-y-5">
                 {mesaViewMode === 'multi' ? (
-                  <>
-                    <MultiRaffleBar
-                      raffles={raffles}
-                      summariesById={raffleSummariesById}
-                      activeRaffleId={activeRaffle.id}
-                      viewMode={mesaViewMode}
-                      onSelectRaffle={handleSelectRaffle}
-                      onChangeViewMode={setMesaViewMode}
-                      onOpenCreate={handleOpenCreateWorkspace}
-                      onOpenEdit={handleOpenEditWorkspace}
-                      onDuplicateRaffle={handleDuplicateRaffle}
-                      onDeleteRaffle={handleDeleteRaffle}
-                    />
+                  <Suspense fallback={<TabLoadingFallback />}>
                     <MultiRaffleArena
                       raffles={raffles}
                       activeRaffleId={activeRaffle.id}
@@ -2494,235 +2666,76 @@ export default function App() {
                       onOpenVictoryCard={handleOpenVictoryCardByRaffle}
                       onOpenCertificate={handleOpenCertificateByRaffle}
                     />
-                  </>
+                  </Suspense>
                 ) : (
                   <>
-                    {/* =============================================================
-                     * 1. MOBILE LAYOUT (< 768px) — FAITHFUL TO REFERENCE IMAGE 1
-                     * ============================================================= */}
-                    <div className="md:hidden space-y-4">
-                      <DashboardHeroBanner
-                        compact
-                        showCta={false}
-                        showCarouselDots
-                        activeSlide={activeRaffleIndex}
-                        totalSlides={raffles.length}
-                        onSelectSlide={handleSelectSlide}
-                        onOpenCreate={handleOpenCreateWorkspace}
-                      />
+                    {/* 1. Primary Focal Anchor: Prêmio em Disputa Spotlight */}
+                    <RaffleSummaryStrip
+                      activeRaffle={activeRaffle}
+                      computed={computed}
+                      settings={settings}
+                      winners={winners}
+                      onUpdateSettings={handleUpdateActiveSettings}
+                      onOpenPrizeConfig={handleOpenPrizeConfig}
+                      onOpenPresentation={handleOpenPresentation}
+                      onOpenObs={handleOpenObs}
+                      onOpenPrizeQueue={handleOpenPrizeQueue}
+                      onOpenSettings={handleOpenSettings}
+                      onOpenHistory={handleOpenHistoryTab}
+                    />
 
-                      <MobileHeroStage
-                        raffles={raffles}
-                        activeRaffle={activeRaffle}
-                        mesaViewMode={mesaViewMode}
-                        computed={computed}
-                        settings={settings}
-                        winners={winners}
-                        isDrawing={isDrawing}
-                        displayNumber={displayNumber}
-                        onChangeViewMode={setMesaViewMode}
-                        onOpenCreate={handleOpenCreateWorkspace}
-                        onSelectTab={setActiveTab}
-                        onScrollToParticipants={handleScrollToParticipants}
-                        onScrollToDrawArena={handleScrollToDrawArena}
-                        onDraw={handleDraw}
-                        onUpdateSettings={handleUpdateActiveSettings}
-                        onOpenBattleRoyale={handleOpenBattleRoyale}
-                        onOpenVictoryCard={handleOpenVictoryCardForActive}
-                        onOpenCertificate={handleOpenCertificateForActive}
-                      />
-
-                      {/* 2-Column Summary Row ("Meus Sorteios" Donut + "Moedas" Sparkline) */}
-                      <div className="grid grid-cols-2 gap-3 items-stretch">
-                        <RaffleStatusDonut
-                          raffles={raffles}
-                          summariesById={raffleSummariesById}
-                          title="Meus Sorteios"
-                          compact
-                          onClick={handleOpenHistoryTab}
-                        />
-                        <MobileAssetsSparkCard
-                          totalCoins={dashboardMetrics.activeCoinsTotal}
-                          eligibleTickets={computed.eligibleTickets.length}
-                          points={dashboardMetrics.coinSeries}
-                          onClick={handleOpenStatsTab}
-                        />
+                    {/* Mobile / Tablet Focused Workspace Switcher (< lg) */}
+                    {!isOnboardingOpen && (
+                      <div
+                        role="tablist"
+                        aria-label="Áreas do sorteio"
+                        className="lg:hidden grid grid-cols-2 gap-1 p-1 rounded-[var(--gio-radius-md)] bg-[#061026]/90 border border-[#3461B8]/40"
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={mobileWorkspaceTab === 'draw'}
+                          onClick={() => {
+                            triggerHaptic('light');
+                            setMobileWorkspaceTab('draw');
+                          }}
+                          className={`min-h-[44px] px-3 rounded-[calc(var(--gio-radius-md)-2px)] text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap gio-transition cursor-pointer ${
+                            mobileWorkspaceTab === 'draw'
+                              ? 'bg-[#0866F5] text-white shadow-sm'
+                              : 'text-[#9FB3D1] hover:text-white'
+                          }`}
+                        >
+                          <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>Palco do Sorteio</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={mobileWorkspaceTab === 'participants'}
+                          onClick={() => {
+                            triggerHaptic('light');
+                            setMobileWorkspaceTab('participants');
+                          }}
+                          className={`min-h-[44px] px-3 rounded-[calc(var(--gio-radius-md)-2px)] text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap tabular-nums gio-transition cursor-pointer ${
+                            mobileWorkspaceTab === 'participants'
+                              ? 'bg-[#0866F5] text-white shadow-sm'
+                              : 'text-[#9FB3D1] hover:text-white'
+                          }`}
+                        >
+                          <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>Participantes ({participants.length})</span>
+                        </button>
                       </div>
+                    )}
 
-                      {/* "Destaques da Mesa" + 3 Compact Sparkline Cards (Image 1 bottom section) */}
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between px-0.5">
-                          <h3 className="font-display font-bold text-[15px] text-white">
-                            Salas em Destaque
-                          </h3>
-                          <button
-                            type="button"
-                            onClick={handleOpenMultiMode}
-                            className="min-h-[36px] px-1 text-xs font-bold text-[#7CA0FF] hover:text-white inline-flex items-center gap-0.5 cursor-pointer"
-                          >
-                            <span>Ver todos</span>
-                            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                        <KpiSparklineStrip items={mobileKpis} layout="mobile-3" />
-                      </div>
-                    </div>
-
-                    {/* =============================================================
-                     * 2. TABLET / iPAD LAYOUT (768px..1279px) — FAITHFUL TO IMAGE 3
-                     * ============================================================= */}
-                    <div className="hidden md:block xl:hidden space-y-4">
-                      {/* Row 1: Full-width Horizontal Hero Banner */}
-                      <DashboardHeroBanner
-                        showCta
-                        onOpenCreate={handleOpenCreateWorkspace}
-                      />
-
-                      {/* Row 2: 4 KPI Sparkline Cards */}
-                      <KpiSparklineStrip items={desktopKpis} layout="desktop-4" />
-
-                      {/* Row 3: Charts Row (stacked on portrait tablet, 2-col on landscape tablet >= 1024px) */}
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                        <div className="lg:col-span-7 min-w-0">
-                          <PerformanceAreaChart computed={computed} raffles={raffles} summariesById={raffleSummariesById} />
-                        </div>
-                        <div className="lg:col-span-5 min-w-0">
-                          <RaffleStatusDonut raffles={raffles} summariesById={raffleSummariesById} />
-                        </div>
-                      </div>
-
-                      {/* Row 4: Live Draw & Latest Winner */}
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                        <div className="lg:col-span-7 min-w-0">
-                          <LiveRaffleSpotlightCard
-                            variant="tablet"
-                            activeRaffle={activeRaffle}
-                            computed={computed}
-                            settings={settings}
-                            winners={winners}
-                            isDrawing={isDrawing}
-                            onDraw={handleDraw}
-                            onOpenPresentation={handleOpenPresentation}
-                          />
-                        </div>
-                        <div className="lg:col-span-5 min-w-0">
-                          <LatestWinnerCard
-                            latestWinner={latestWinner}
-                            activeRaffleName={activeRaffle.name}
-                            onViewResult={handleOpenLatestWinnerResult}
-                            onOpenCertificate={handleOpenCertificateForActive}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Row 5: Full-Width Recent Raffles Table */}
-                      <RecentRafflesTable
-                        raffles={raffles}
-                        summariesById={raffleSummariesById}
-                        activeRaffleId={activeRaffle.id}
-                        onSelectRaffle={handleSelectRaffle}
-                        onDuplicateRaffle={handleDuplicateRaffle}
-                        onEditRaffle={handleOpenEditWorkspace}
-                        onViewAll={handleOpenMultiMode}
-                      />
-                    </div>
-
-                    {/* =============================================================
-                     * 3. DESKTOP LAYOUT (>= 1280px) — FAITHFUL TO REFERENCE IMAGE 2
-                     * ============================================================= */}
-                    <div className="hidden xl:block space-y-5">
-                      {/* Top Row: 8-Col Hero Banner + 4-Col Official Stage Crown Card */}
-                      <div className="grid grid-cols-12 gap-5 items-stretch">
-                        <div className="col-span-8 min-w-0">
-                          <DashboardHeroBanner
-                            showCta
-                            onOpenCreate={handleOpenCreateWorkspace}
-                          />
-                        </div>
-                        <div className="col-span-4 min-w-0">
-                          <OfficialStageCompanionCard
-                            onOpenPresentation={handleOpenPresentation}
-                            onOpenObs={handleOpenObs}
-                            rosterHash={rosterHash}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Asymmetric 8/4 Main Dashboard Grid */}
-                      <div className="grid grid-cols-12 gap-5 items-stretch">
-                        {/* Left 8 Columns: 4 KPIs + 2 Charts + Recent Raffles Table */}
-                        <div className="col-span-8 flex flex-col gap-5 min-w-0">
-                          <KpiSparklineStrip items={desktopKpis} layout="desktop-4" />
-
-                          <div className="grid grid-cols-12 gap-4 items-stretch">
-                            <div className="col-span-7 min-w-0">
-                              <PerformanceAreaChart computed={computed} raffles={raffles} summariesById={raffleSummariesById} />
-                            </div>
-                            <div className="col-span-5 min-w-0">
-                              <RaffleStatusDonut raffles={raffles} summariesById={raffleSummariesById} />
-                            </div>
-                          </div>
-
-                          <RecentRafflesTable
-                            raffles={raffles}
-                            summariesById={raffleSummariesById}
-                            activeRaffleId={activeRaffle.id}
-                            onSelectRaffle={handleSelectRaffle}
-                            onDuplicateRaffle={handleDuplicateRaffle}
-                            onEditRaffle={handleOpenEditWorkspace}
-                            onViewAll={handleOpenMultiMode}
-                          />
-                        </div>
-
-                        {/* Right 4 Columns: Live Draw Spotlight + Latest Winner */}
-                        <div className="col-span-4 flex flex-col gap-5 min-w-0">
-                          <div className="flex-1">
-                            <LiveRaffleSpotlightCard
-                              variant="desktop"
-                              activeRaffle={activeRaffle}
-                              computed={computed}
-                              settings={settings}
-                              winners={winners}
-                              isDrawing={isDrawing}
-                              onDraw={handleDraw}
-                              onOpenPresentation={handleOpenPresentation}
-                            />
-                          </div>
-                          <div>
-                            <LatestWinnerCard
-                              latestWinner={latestWinner}
-                              activeRaffleName={activeRaffle.name}
-                              onViewResult={handleOpenLatestWinnerResult}
-                              onOpenCertificate={handleOpenCertificateForActive}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* =============================================================
-                     * 4. FULL INTERACTIVE WORKSPACE (ALL EXISTING FEATURES PRESERVED)
-                     * ============================================================= */}
-                    <div className="hidden md:block">
-                      <MultiRaffleBar
-                        raffles={raffles}
-                        summariesById={raffleSummariesById}
-                        activeRaffleId={activeRaffle.id}
-                        viewMode={mesaViewMode}
-                        onSelectRaffle={handleSelectRaffle}
-                        onChangeViewMode={setMesaViewMode}
-                        onOpenCreate={handleOpenCreateWorkspace}
-                        onOpenEdit={handleOpenEditWorkspace}
-                        onDuplicateRaffle={handleDuplicateRaffle}
-                        onDeleteRaffle={handleDeleteRaffle}
-                      />
-                    </div>
-
+                    {/* 2. Main Interactive Workspace (Stage + Participants) */}
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-6 items-start">
                       <div
                         ref={drawArenaSectionRef}
                         data-onboarding="stage-draw-arena"
-                        className="lg:col-span-5 lg:sticky lg:top-24 space-y-5 min-w-0 scroll-mt-20"
+                        className={`lg:col-span-5 lg:sticky lg:top-24 space-y-4 min-w-0 scroll-mt-20 ${
+                          !isOnboardingOpen && mobileWorkspaceTab !== 'draw' ? 'hidden lg:block' : 'block'
+                        }`}
                       >
                         {activeContextualTip === 'draw' && (
                           <ContextualTipBanner
@@ -2735,30 +2748,32 @@ export default function App() {
                           computed={computed}
                           settings={settings}
                           winners={winners}
-                          participants={participants}
                           isDrawing={isDrawing}
                           currentDisplayNumber={displayNumber}
+                          sequentialContext={activeSequentialContext}
+                          sequentialTransition={sequentialTransition}
+                          onSkipSequentialDelay={launchNextSequentialPrize}
+                          onCancelSequential={cancelSequentialTransition}
                           onDraw={handleDraw}
                           onWheelSpinStart={handleWheelSpinStart}
                           onWheelSpinEnd={handleWheelSpinEnd}
                           onUpdateSettings={handleUpdateActiveSettings}
-                          onRemoveWinner={handleRemoveWinner}
-                          onClearWinners={handleClearWinners}
                           onOpenBattleRoyale={handleOpenBattleRoyale}
                           onOpenVictoryCard={handleOpenVictoryCardForActive}
                           onOpenCertificate={handleOpenCertificateForActive}
                           onOpenMonteCarlo={handleOpenMonteCarlo}
                           onOpenPrizeQueue={handleOpenPrizeQueue}
-                          onRestoreState={handleRestoreState}
-                          onResetToSample={handleResetToSample}
-                          onResetCoinsOnly={handleResetCoinsOnly}
+                          onOpenSettings={handleOpenSettings}
+                          onGoToParticipants={handleScrollToParticipants}
                         />
                       </div>
 
                       <div
                         ref={participantsSectionRef}
                         data-onboarding="section-participants"
-                        className="lg:col-span-7 space-y-5 min-w-0 scroll-mt-20"
+                        className={`lg:col-span-7 space-y-5 min-w-0 scroll-mt-20 ${
+                          !isOnboardingOpen && mobileWorkspaceTab !== 'participants' ? 'hidden lg:block' : 'block'
+                        }`}
                       >
                         {activeContextualTip === 'participants' && (
                           <ContextualTipBanner
@@ -2779,6 +2794,15 @@ export default function App() {
                           onBulkAdd={handleBulkAdd}
                           onSetParticipants={setParticipants}
                         />
+                        <RecentWinnersCard
+                          winners={winners}
+                          settings={settings}
+                          onRemoveWinner={handleRemoveWinner}
+                          onClearWinners={handleClearWinners}
+                          onOpenVictoryCard={handleOpenVictoryCardForActive}
+                          onOpenCertificate={handleOpenCertificateForActive}
+                          onOpenHistory={handleOpenHistoryTab}
+                        />
                       </div>
                     </div>
                   </>
@@ -2786,32 +2810,25 @@ export default function App() {
               </div>
             )}
 
-            {activeTab === 'comment-pro' && (
-              <div data-onboarding="comment-pro-root">
-                <CommentRaffleProModule
-                  currentUser={currentUser}
-                  onOpenAccount={() => setIsAccountOpen(true)}
-                />
-              </div>
-            )}
-
             {activeTab === 'search' && (
-              <TicketSearch
-                computed={viewedComputed}
-                settings={viewedSettings}
-                winners={viewedWinners}
-                participants={viewedParticipants}
-                onUpdateSettings={
-                  isViewingExternalRaffle
-                    ? undefined
-                    : (patch) => setSettings((s) => ({ ...s, ...patch }))
-                }
-                onLoadPublicRaffle={handleLoadPublicRaffle}
-                onResetToLocal={handleResetToLocal}
-                isViewingExternalRaffle={isViewingExternalRaffle}
-                currentUser={currentUser}
-                onOpenFinder={() => setIsFinderOpen(true)}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <TicketSearch
+                  computed={viewedComputed}
+                  settings={viewedSettings}
+                  winners={viewedWinners}
+                  participants={viewedParticipants}
+                  onUpdateSettings={
+                    isViewingExternalRaffle
+                      ? undefined
+                      : handleUpdateActiveSettings
+                  }
+                  onLoadPublicRaffle={handleLoadPublicRaffle}
+                  onResetToLocal={handleResetToLocal}
+                  isViewingExternalRaffle={isViewingExternalRaffle}
+                  currentUser={currentUser}
+                  onOpenFinder={handleOpenFinder}
+                />
+              </Suspense>
             )}
 
             {activeTab === 'stats' && (
@@ -2823,7 +2840,9 @@ export default function App() {
                     onOpenTutorial={handleOpenOnboardingManual}
                   />
                 )}
-                <StatsProbabilities computed={computed} settings={settings} winners={winners} />
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <StatsProbabilities computed={computed} settings={settings} winners={winners} />
+                </Suspense>
               </div>
             )}
 
@@ -2836,38 +2855,40 @@ export default function App() {
                     onOpenTutorial={handleOpenOnboardingManual}
                   />
                 )}
-                <DrawHistoryTab
-                  winners={winners}
-                  settings={settings}
-                  onRemoveWinner={handleRemoveWinner}
-                  onClearWinners={handleClearWinners}
-                  onOpenVictoryCard={(w) =>
-                    setSelectedWinnerForCard({ winner: w, raffleId: activeRaffle.id })
-                  }
-                  onOpenCertificate={(w) =>
-                    setSelectedWinnerForCertificate({ winner: w, raffleId: activeRaffle.id })
-                  }
-                />
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <DrawHistoryTab
+                    winners={winners}
+                    settings={settings}
+                    onRemoveWinner={handleRemoveWinner}
+                    onClearWinners={handleClearWinners}
+                    onOpenVictoryCard={handleOpenVictoryCardForActive}
+                    onOpenCertificate={handleOpenCertificateForActive}
+                  />
+                </Suspense>
               </div>
             )}
 
             {activeTab === 'help' && (
-              <HowItWorks
-                settings={settings}
-                onOpenOnboarding={handleOpenOnboardingManual}
-                onStartTour={handleStartOnboardingTour}
-                onRestartOnboarding={handleRestartOnboarding}
-                onResetContextualTips={handleResetContextualTips}
-                onboardingCompleted={onboardingState.completed}
-                dismissedTipsCount={dismissedTipsCount}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <HowItWorks
+                  settings={settings}
+                  onOpenOnboarding={handleOpenOnboardingManual}
+                  onStartTour={handleStartOnboardingTour}
+                  onRestartOnboarding={handleRestartOnboarding}
+                  onResetContextualTips={handleResetContextualTips}
+                  onboardingCompleted={onboardingState.completed}
+                  dismissedTipsCount={dismissedTipsCount}
+                />
+              </Suspense>
             )}
 
             {activeTab === 'support' && (
-              <SupportTab
-                settings={settings}
-                onUpdateSettings={(patch) => setSettings((s) => ({ ...s, ...patch }))}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <SupportTab
+                  settings={settings}
+                  onUpdateSettings={handleUpdateActiveSettings}
+                />
+              </Suspense>
             )}
           </main>
 
@@ -2875,25 +2896,25 @@ export default function App() {
           <footer className="border-t border-[#244482]/35 bg-[#060E24]/70 backdrop-blur-md py-4 pb-[calc(6.75rem+env(safe-area-inset-bottom))] md:pb-5 text-center text-xs text-[#9FB3D1]">
             <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-center justify-between gap-3">
               <span>GIO DA SORTE · Distribuição e sorteio proporcional com garantia criptográfica</span>
-              <nav aria-label="Links legais e transparência" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+              <nav aria-label="Links legais e transparência" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
                 <button
                   type="button"
                   onClick={() => setLegalModalTab('privacy')}
-                  className="hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-2 cursor-pointer"
+                  className="py-1.5 px-1.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
                 >
                   Privacidade
                 </button>
                 <button
                   type="button"
                   onClick={() => setLegalModalTab('terms')}
-                  className="hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-2 cursor-pointer"
+                  className="py-1.5 px-1.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
                 >
                   Termos de Uso
                 </button>
                 <button
                   type="button"
                   onClick={() => setLegalModalTab('refund')}
-                  className="hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-2 cursor-pointer"
+                  className="py-1.5 px-1.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
                 >
                   Reembolso
                 </button>
@@ -2903,21 +2924,21 @@ export default function App() {
                     setConsentInitialCustomize(true);
                     setIsConsentBannerOpen(true);
                   }}
-                  className="hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-2 cursor-pointer"
+                  className="py-1.5 px-1.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
                 >
                   Preferências de Cookies
                 </button>
                 <button
                   type="button"
                   onClick={() => setLegalModalTab('corporate')}
-                  className="hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-2 cursor-pointer"
+                  className="py-1.5 px-1.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
                 >
                   Empresa &amp; Licenças
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('support')}
-                  className="hover:text-[#7CA0FF] text-white font-semibold gio-transition flex items-center gap-1 underline underline-offset-2 cursor-pointer"
+                  className="py-1.5 px-1.5 rounded-md hover:text-[#7CA0FF] text-white font-semibold gio-transition inline-flex items-center gap-1 underline underline-offset-4 cursor-pointer"
                 >
                   <span>Apoiar o Projeto</span>
                 </button>
@@ -2938,273 +2959,385 @@ export default function App() {
       />
 
       {/* Global Public Raffle Finder Modal */}
-      <RaffleFinderModal
-        isOpen={isFinderOpen}
-        onClose={() => setIsFinderOpen(false)}
-        onSelectRaffle={handleLoadPublicRaffle}
-        currentCode={viewedSettings.raffleCode}
-        onResetToLocal={handleResetToLocal}
-        isViewingExternal={isViewingExternalRaffle}
-      />
+      {isFinderOpen && (
+        <Suspense fallback={null}>
+          <RaffleFinderModal
+            isOpen={isFinderOpen}
+            onClose={() => setIsFinderOpen(false)}
+            onSelectRaffle={handleLoadPublicRaffle}
+            currentCode={viewedSettings.raffleCode}
+            onResetToLocal={handleResetToLocal}
+            isViewingExternal={isViewingExternalRaffle}
+          />
+        </Suspense>
+      )}
 
       {/* Account / Cloud Sync Modal */}
-      <AccountModal
-        isOpen={isAccountOpen}
-        onClose={() => setIsAccountOpen(false)}
-        currentUser={currentUser}
-        syncStatus={syncStatus}
-        onSaveToCloud={saveToCloud}
-        onLoadFromCloud={loadFromCloud}
-        settings={settings}
-        participants={participants}
-        winners={winners}
-        signOutRequestSeq={signOutRequestSeq}
-        onUpdateSettings={handleUpdateActiveSettings}
-        soundEnabled={soundActive}
-        onToggleSound={handleToggleSound}
-        onOpenLegalTab={(tab) => setLegalModalTab(tab)}
-        onOpenCookieSettings={() => {
-          setConsentInitialCustomize(true);
-          setIsConsentBannerOpen(true);
-        }}
-      />
+      {isAccountOpen && (
+        <Suspense fallback={null}>
+          <AccountModal
+            isOpen={isAccountOpen}
+            onClose={() => {
+              setIsAccountOpen(false);
+              setSignOutRequestSeq(0);
+            }}
+            currentUser={currentUser}
+            syncStatus={syncStatus}
+            onSaveToCloud={saveToCloud}
+            onLoadFromCloud={loadFromCloud}
+            settings={settings}
+            participants={participants}
+            winners={winners}
+            signOutRequestSeq={signOutRequestSeq}
+            onUpdateSettings={handleUpdateActiveSettings}
+            soundEnabled={soundActive}
+            onToggleSound={handleToggleSound}
+            onOpenLegalTab={(tab) => setLegalModalTab(tab)}
+            onOpenCookieSettings={() => {
+              setConsentInitialCustomize(true);
+              setIsConsentBannerOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Fullscreen Presentation Modal (Modo Telão) */}
-      <PresentationModal
-        isOpen={isPresentationOpen}
-        onClose={() => setIsPresentationOpen(false)}
-        computed={computed}
-        settings={settings}
-        latestWinner={winners.length > 0 ? winners[0] : null}
-        currentDisplayNumber={displayNumber}
-        isDrawing={isDrawing}
-        onDraw={handleDraw}
-        soundEnabled={soundActive}
-        onToggleSound={handleToggleSound}
-      />
+      {isPresentationOpen && (
+        <Suspense fallback={null}>
+          <PresentationModal
+            isOpen={isPresentationOpen}
+            onClose={() => {
+              cancelSequentialTransition();
+              setIsPresentationOpen(false);
+            }}
+            computed={computed}
+            settings={settings}
+            latestWinner={winners.length > 0 ? winners[0] : null}
+            currentDisplayNumber={displayNumber}
+            isDrawing={isDrawing}
+            sequentialContext={activeSequentialContext}
+            sequentialTransition={sequentialTransition}
+            onSkipSequentialDelay={launchNextSequentialPrize}
+            onCancelSequential={cancelSequentialTransition}
+            onDraw={handleDraw}
+            soundEnabled={soundActive}
+            onToggleSound={handleToggleSound}
+          />
+        </Suspense>
+      )}
 
       {/* Battle Royale Elimination Tournament Modal */}
-      <BattleRoyaleModal
-        isOpen={isBattleRoyaleOpen}
-        onClose={() => setIsBattleRoyaleOpen(false)}
-        computed={computed}
-        settings={settings}
-        onRecordWinner={(winner) => {
-          const targetId = activeRaffleIdRef.current;
-          setRaffles((prev) =>
-            prev.map((r) =>
-              r.id === targetId
-                ? {
-                    ...r,
-                    winners: [winner, ...r.winners],
-                    participants: r.settings.clearParticipantsOnFinish ? [] : r.participants,
-                    updatedAt: Date.now(),
-                  }
-                : r
-            )
-          );
-        }}
-      />
+      {isBattleRoyaleOpen && (
+        <Suspense fallback={null}>
+          <BattleRoyaleModal
+            isOpen={isBattleRoyaleOpen}
+            onClose={() => setIsBattleRoyaleOpen(false)}
+            computed={computed}
+            settings={settings}
+            onRecordWinner={(winner) => {
+              const targetId = activeRaffleIdRef.current;
+              setRaffles((prev) =>
+                prev.map((r) =>
+                  r.id === targetId
+                    ? {
+                        ...r,
+                        winners: [winner, ...r.winners],
+                        participants: r.settings.clearParticipantsOnFinish ? [] : r.participants,
+                        updatedAt: Date.now(),
+                      }
+                    : r
+                )
+              );
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Social Media VIP Victory Card Modal with Full Customization Editor */}
-      <VictoryCardModal
-        isOpen={Boolean(selectedWinnerForCard)}
-        onClose={() => setSelectedWinnerForCard(null)}
-        winner={selectedWinnerForCard?.winner || null}
-        participant={selectedCardContext.participant}
-        settings={selectedCardContext.cardRaffle.settings}
-        rosterHash={rosterHash}
-      />
+      {selectedWinnerForCard && (
+        <Suspense fallback={null}>
+          <VictoryCardModal
+            isOpen={Boolean(selectedWinnerForCard)}
+            onClose={() => setSelectedWinnerForCard(null)}
+            winner={selectedWinnerForCard.winner}
+            participant={selectedCardContext.participant}
+            settings={selectedCardContext.cardRaffle.settings}
+            rosterHash={rosterHash}
+          />
+        </Suspense>
+      )}
 
       {/* Official Winner Certificate PDF Modal */}
-      <WinnerCertificateModal
-        isOpen={Boolean(selectedWinnerForCertificate)}
-        onClose={() => setSelectedWinnerForCertificate(null)}
-        winner={selectedWinnerForCertificate?.winner || null}
-        winners={selectedCertRaffle.winners}
-        onSelectWinner={(w) =>
-          setSelectedWinnerForCertificate({ winner: w, raffleId: selectedCertRaffle.id })
-        }
-        settings={selectedCertRaffle.settings}
-        raffleRoomName={selectedCertRaffle.name}
-        rosterHash={rosterHash}
-        totalEligibleTickets={selectedCertSummary.eligibleTickets.length}
-        totalParticipants={selectedCertRaffle.participants.length}
-        participants={selectedCertRaffle.participants}
-      />
+      {selectedWinnerForCertificate && (
+        <Suspense fallback={null}>
+          <WinnerCertificateModal
+            isOpen={Boolean(selectedWinnerForCertificate)}
+            onClose={() => setSelectedWinnerForCertificate(null)}
+            winner={selectedWinnerForCertificate.winner}
+            winners={selectedCertRaffle.winners}
+            onSelectWinner={(w) =>
+              setSelectedWinnerForCertificate({ winner: w, raffleId: selectedCertRaffle.id })
+            }
+            settings={selectedCertRaffle.settings}
+            raffleRoomName={selectedCertRaffle.name}
+            rosterHash={rosterHash}
+            totalEligibleTickets={selectedCertSummary.eligibleTickets.length}
+            totalParticipants={selectedCertRaffle.participants.length}
+            participants={selectedCertRaffle.participants}
+          />
+        </Suspense>
+      )}
 
       {/* Create / Personalize Multi-Raffle Workspace Modal */}
-      <RaffleWorkspaceModal
-        isOpen={workspaceModalState.isOpen}
-        onClose={() => setWorkspaceModalState((prev) => ({ ...prev, isOpen: false }))}
-        mode={workspaceModalState.mode}
-        initialRaffle={workspaceModalState.target}
-        activeRaffleName={activeRaffle.name}
-        activeParticipantCount={activeRaffle.participants.length}
-        existingCount={raffles.length}
-        onSubmit={handleSubmitWorkspaceModal}
-      />
+      {workspaceModalState.isOpen && (
+        <Suspense fallback={null}>
+          <RaffleWorkspaceModal
+            isOpen={workspaceModalState.isOpen}
+            onClose={() => setWorkspaceModalState((prev) => ({ ...prev, isOpen: false }))}
+            mode={workspaceModalState.mode}
+            initialRaffle={workspaceModalState.target}
+            activeRaffleName={activeRaffle.name}
+            activeParticipantCount={activeRaffle.participants.length}
+            existingCount={raffles.length}
+            onSubmit={handleSubmitWorkspaceModal}
+          />
+        </Suspense>
+      )}
 
       {/* Monte Carlo & Fairness Audit Modal */}
-      <MonteCarloModal
-        isOpen={isMonteCarloOpen}
-        onClose={() => setIsMonteCarloOpen(false)}
-        computed={computed}
-        settings={settings}
-        participants={participants}
-      />
+      {isMonteCarloOpen && (
+        <Suspense fallback={null}>
+          <MonteCarloModal
+            isOpen={isMonteCarloOpen}
+            onClose={() => setIsMonteCarloOpen(false)}
+            computed={computed}
+            settings={settings}
+            participants={participants}
+          />
+        </Suspense>
+      )}
+
+      {/* Prize Configuration Modal */}
+      {isPrizeModalOpen && (
+        <Suspense fallback={null}>
+          <PrizeConfigModal
+            isOpen={isPrizeModalOpen}
+            onClose={() => setIsPrizeModalOpen(false)}
+            currentPrizeName={settings.prizeName || settings.currentPrize || 'Prêmio Principal'}
+            currentPrizeImage={settings.prizeImage}
+            onSavePrize={(name, image) => {
+              handleUpdateActiveSettings({
+                prizeName: name,
+                currentPrize: name,
+                prizeImage: image,
+              });
+            }}
+          />
+        </Suspense>
+      )}
+
+      {/* Settings, Rules & Backup Modal */}
+      {isSettingsModalOpen && (
+        <Suspense fallback={null}>
+          <SettingsBackupModal
+            isOpen={isSettingsModalOpen}
+            onClose={() => setIsSettingsModalOpen(false)}
+            settings={settings}
+            participants={participants}
+            winners={winners}
+            computed={computed}
+            onUpdateSettings={handleUpdateActiveSettings}
+            onRestoreState={handleRestoreState}
+            onResetToSample={handleResetToSample}
+            onResetCoinsOnly={handleResetCoinsOnly}
+          />
+        </Suspense>
+      )}
 
       {/* Prize Queue & Podium Modal */}
-      <PrizeQueueModal
-        isOpen={isPrizeQueueOpen}
-        onClose={() => setIsPrizeQueueOpen(false)}
-        settings={settings}
-        winners={winners}
-        onUpdateSettings={(patch) => setSettings((s) => ({ ...s, ...patch }))}
-        onSetCurrentPrize={(pName) => setSettings((s) => ({ ...s, currentPrize: pName }))}
-      />
+      {isPrizeQueueOpen && (
+        <Suspense fallback={null}>
+          <PrizeQueueModal
+            isOpen={isPrizeQueueOpen}
+            onClose={() => setIsPrizeQueueOpen(false)}
+            settings={settings}
+            winners={winners}
+            onUpdateSettings={handleUpdateActiveSettings}
+            onSetCurrentPrize={(pName) =>
+              setSettings((s) => ({ ...s, currentPrize: pName, prizeName: pName }))
+            }
+          />
+        </Suspense>
+      )}
 
       {/* OBS Studio Transparent Stream Overlay Modal */}
-      <ObsOverlayModal
-        isOpen={isObsOverlayOpen}
-        onClose={() => setIsObsOverlayOpen(false)}
-        computed={computed}
-        settings={settings}
-        latestWinner={winners.length > 0 ? winners[0] : null}
-        currentDisplayNumber={displayNumber}
-        isDrawing={isDrawing}
-        onDraw={handleDraw}
-        contextualTip={
-          activeContextualTip === 'obs' ? (
-            <ContextualTipBanner
-              tipId="obs"
-              compact
-              onDismiss={handleDismissContextualTip}
-              onOpenTutorial={() => {
-                setIsObsOverlayOpen(false);
-                handleOpenOnboardingManual();
-              }}
-            />
-          ) : undefined
-        }
-      />
+      {isObsOverlayOpen && (
+        <Suspense fallback={null}>
+          <ObsOverlayModal
+            isOpen={isObsOverlayOpen}
+            onClose={() => {
+              cancelSequentialTransition();
+              setIsObsOverlayOpen(false);
+            }}
+            computed={computed}
+            settings={settings}
+            latestWinner={winners.length > 0 ? winners[0] : null}
+            currentDisplayNumber={displayNumber}
+            isDrawing={isDrawing}
+            sequentialContext={activeSequentialContext}
+            sequentialTransition={sequentialTransition}
+            onSkipSequentialDelay={launchNextSequentialPrize}
+            onCancelSequential={cancelSequentialTransition}
+            onDraw={handleDraw}
+            contextualTip={
+              activeContextualTip === 'obs' ? (
+                <ContextualTipBanner
+                  tipId="obs"
+                  compact
+                  onDismiss={handleDismissContextualTip}
+                  onOpenTutorial={() => {
+                    setIsObsOverlayOpen(false);
+                    handleOpenOnboardingManual();
+                  }}
+                />
+              ) : undefined
+            }
+          />
+        </Suspense>
+      )}
 
       {/* Print Sheet Modal */}
-      <PrintSheetModal
-        isOpen={isPrintSheetOpen}
-        onClose={() => setIsPrintSheetOpen(false)}
-        computed={computed}
-        settings={settings}
-      />
+      {isPrintSheetOpen && (
+        <Suspense fallback={null}>
+          <PrintSheetModal
+            isOpen={isPrintSheetOpen}
+            onClose={() => setIsPrintSheetOpen(false)}
+            computed={computed}
+            settings={settings}
+          />
+        </Suspense>
+      )}
 
       {/* Fullscreen On-Screen Draw & Winner Celebration Overlay */}
-      <DrawCelebrationOverlay
-        isOpen={showDrawOverlay && !isPresentationOpen && !isObsOverlayOpen && !isBattleRoyaleOpen}
-        isDrawing={isDrawing}
-        currentDisplayNumber={displayNumber}
-        currentCandidateName={displayCandidateName}
-        drawProgress={drawProgress}
-        winner={celebrationWinner}
-        prizeName={settings.prizeName || settings.currentPrize || 'Prêmio Oficial'}
-        prizeImage={settings.prizeImage}
-        eligibleCount={computed.eligibleTickets.length}
-        onClose={() => {
-          stopWinnerConfetti();
-          setShowDrawOverlay(false);
-          setCelebrationWinner(null);
-        }}
-        onGenerateVictoryCard={(winner) => {
-          stopWinnerConfetti();
-          setShowDrawOverlay(false);
-          setCelebrationWinner(null);
-          setSelectedWinnerForCard({ winner, raffleId: activeRaffle.id });
-        }}
-        onGenerateCertificate={(winner) => {
-          stopWinnerConfetti();
-          setShowDrawOverlay(false);
-          setCelebrationWinner(null);
-          setSelectedWinnerForCertificate({ winner, raffleId: activeRaffle.id });
-        }}
-      />
+      {isDrawOverlayVisible && (
+        <DrawCelebrationOverlay
+          isOpen={isDrawOverlayVisible}
+          isDrawing={isDrawing}
+          currentDisplayNumber={displayNumber}
+          currentCandidateName={displayCandidateName}
+          drawProgress={drawProgress}
+          winner={celebrationWinner}
+          prizeName={
+            (isDrawing && drawingPrizeName) ||
+            settings.prizeName ||
+            settings.currentPrize ||
+            'Prêmio Oficial'
+          }
+          prizeImage={settings.prizeImage}
+          eligibleCount={computed.eligibleTickets.length}
+          sequentialContext={activeSequentialContext}
+          sequentialTransition={sequentialTransition}
+          onSkipSequentialDelay={launchNextSequentialPrize}
+          onCancelSequential={cancelSequentialTransition}
+          onClose={handleCloseDrawOverlay}
+          onGenerateVictoryCard={handleOverlayVictoryCard}
+          onGenerateCertificate={handleOverlayCertificate}
+        />
+      )}
 
       {/* Central Legal, Privacidade, Cookies, Reembolso e Licenças */}
-      <LegalDocsModal
-        isOpen={legalModalTab !== null}
-        onClose={() => setLegalModalTab(null)}
-        initialTab={legalModalTab || 'privacy'}
-        onOpenCookieSettings={() => {
-          setLegalModalTab(null);
-          setConsentInitialCustomize(true);
-          setIsConsentBannerOpen(true);
-        }}
-      />
+      {legalModalTab !== null && (
+        <Suspense fallback={null}>
+          <LegalDocsModal
+            isOpen={legalModalTab !== null}
+            onClose={() => setLegalModalTab(null)}
+            initialTab={legalModalTab}
+            onOpenCookieSettings={() => {
+              setLegalModalTab(null);
+              setConsentInitialCustomize(true);
+              setIsConsentBannerOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Non-Dark-Pattern Privacy & Browser Storage Consent Banner */}
-      <CookieConsentBanner
-        isOpen={isConsentBannerOpen}
-        initialCustomize={consentInitialCustomize}
-        initialPreferences={{
-          preferences: consentState?.preferences ?? false,
-          historyCache: consentState?.historyCache ?? false,
-        }}
-        onAcceptAll={() => {
-          const next = saveConsent({ preferences: true, historyCache: true });
-          setConsentState(next);
-          setIsConsentBannerOpen(false);
-          setConsentInitialCustomize(false);
-        }}
-        onRejectOptional={() => {
-          const next = saveConsent({ preferences: false, historyCache: false });
-          setConsentState(next);
-          setIsConsentBannerOpen(false);
-          setConsentInitialCustomize(false);
-        }}
-        onSaveCustom={(prefs) => {
-          const next = saveConsent(prefs);
-          setConsentState(next);
-          setIsConsentBannerOpen(false);
-          setConsentInitialCustomize(false);
-        }}
-        onOpenLegalTab={(tab) => setLegalModalTab(tab)}
-        onDismissWithoutSaving={
-          consentState !== null
-            ? () => {
-                setIsConsentBannerOpen(false);
-                setConsentInitialCustomize(false);
-              }
-            : undefined
-        }
-      />
+      {isConsentBannerOpen && (
+        <CookieConsentBanner
+          isOpen={isConsentBannerOpen}
+          initialCustomize={consentInitialCustomize}
+          initialPreferences={{
+            preferences: consentState?.preferences ?? false,
+            historyCache: consentState?.historyCache ?? false,
+          }}
+          onAcceptAll={() => {
+            const next = saveConsent({ preferences: true, historyCache: true });
+            setConsentState(next);
+            setIsConsentBannerOpen(false);
+            setConsentInitialCustomize(false);
+          }}
+          onRejectOptional={() => {
+            const next = saveConsent({ preferences: false, historyCache: false });
+            setConsentState(next);
+            setIsConsentBannerOpen(false);
+            setConsentInitialCustomize(false);
+          }}
+          onSaveCustom={(prefs) => {
+            const next = saveConsent(prefs);
+            setConsentState(next);
+            setIsConsentBannerOpen(false);
+            setConsentInitialCustomize(false);
+          }}
+          onOpenLegalTab={(tab) => setLegalModalTab(tab)}
+          onDismissWithoutSaving={
+            consentState !== null
+              ? () => {
+                  setIsConsentBannerOpen(false);
+                  setConsentInitialCustomize(false);
+                }
+              : undefined
+          }
+        />
+      )}
+
       {/* Intelligent Onboarding Flow (Stages 1, 2, 3, 5, 6) */}
-      <OnboardingModal
-        isOpen={isOnboardingOpen && onboardingState.currentStage !== 4}
-        stage={onboardingState.currentStage === 4 ? 1 : onboardingState.currentStage}
-        currentUser={currentUser}
-        syncStatus={syncStatus}
-        reducedMotionOverride={onboardingState.reducedMotionOverride}
-        onToggleReducedMotion={handleToggleOnboardingReducedMotion}
-        onChangeStage={handleChangeOnboardingStage}
-        onStartTour={handleStartOnboardingTour}
-        onOpenAccount={handleOpenAccount}
-        onSelectTab={setActiveTab}
-        onStageAction={handleStageAction}
-        onApplyFirstRaffleSetup={handleApplyFirstRaffleSetup}
-        onComplete={handleCompleteOnboarding}
-        onSkip={handleSkipOnboarding}
-        onRestart={handleRestartOnboarding}
-      />
+      {isOnboardingOpen && onboardingState.currentStage !== 4 && (
+        <Suspense fallback={null}>
+          <OnboardingModal
+            isOpen
+            stage={onboardingState.currentStage}
+            currentUser={currentUser}
+            syncStatus={syncStatus}
+            reducedMotionOverride={onboardingState.reducedMotionOverride}
+            onToggleReducedMotion={handleToggleOnboardingReducedMotion}
+            onChangeStage={handleChangeOnboardingStage}
+            onStartTour={handleStartOnboardingTour}
+            onOpenAccount={handleOpenAccount}
+            onSelectTab={setActiveTab}
+            onStageAction={handleStageAction}
+            onApplyFirstRaffleSetup={handleApplyFirstRaffleSetup}
+            onComplete={handleCompleteOnboarding}
+            onSkip={handleSkipOnboarding}
+            onRestart={handleRestartOnboarding}
+          />
+        </Suspense>
+      )}
 
       {/* Stage 4 Real-DOM Interactive Spotlight Tour */}
-      <OnboardingTourOverlay
-        isOpen={isOnboardingOpen && onboardingState.currentStage === 4}
-        stepIndex={onboardingState.tourStepIndex}
-        reducedMotionOverride={onboardingState.reducedMotionOverride}
-        onChangeStep={handleOnboardingTourStepChange}
-        onSelectTab={setActiveTab}
-        onBackToStages={() => handleChangeOnboardingStage(3)}
-        onFinishTourToSetup={handleFinishTourToSetup}
-        onSkip={handleSkipOnboarding}
-      />
+      {isOnboardingOpen && onboardingState.currentStage === 4 && (
+        <Suspense fallback={null}>
+          <OnboardingTourOverlay
+            isOpen
+            stepIndex={onboardingState.tourStepIndex}
+            reducedMotionOverride={onboardingState.reducedMotionOverride}
+            onChangeStep={handleOnboardingTourStepChange}
+            onSelectTab={setActiveTab}
+            onBackToStages={() => handleChangeOnboardingStage(3)}
+            onFinishTourToSetup={handleFinishTourToSetup}
+            onSkip={handleSkipOnboarding}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

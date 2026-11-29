@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 
-export const PDF_BRAND_LOGO_URL = '/assets/aistudio/Logo__G__neon_com_trevo_verde_a2633fdd.png';
+const BASE_URL = import.meta.env.BASE_URL || '/';
+export const PDF_BRAND_LOGO_URL = `${BASE_URL}assets/aistudio/Logo__G__neon_com_trevo_verde_a2633fdd.png`;
 
 let cachedLogoDataUrl: string | null = null;
 let inFlightLogoPromise: Promise<string | null> | null = null;

@@ -13,11 +13,11 @@ export interface BaseFieldProps {
 export type InputProps = React.InputHTMLAttributes<HTMLInputElement> & BaseFieldProps;
 
 const BASE_INPUT_CLASSES =
-  'w-full bg-[#061026]/85 border rounded-2xl px-4 py-2.5 min-h-[44px] text-base sm:text-sm text-gio-text-primary placeholder:text-gio-text-muted gio-transition focus:outline-none';
+  'w-full bg-gio-bg-deep border rounded-lg px-3.5 py-2.5 min-h-[42px] text-base sm:text-sm text-gio-text-primary placeholder:text-gio-text-muted gio-transition focus:outline-none';
 
 const STATE_CLASSES = {
-  normal: 'border-[#3259A8]/45 hover:border-[#4A80EA]/65 focus:border-[#38BDF8] focus:ring-2 focus:ring-[#0866F5]/30',
-  error: 'border-gio-danger focus:border-gio-danger focus:ring-2 focus:ring-gio-danger/25',
+  normal: 'border-white/[0.1] hover:border-white/[0.18] focus:border-[#3B82F6] focus:ring-2 focus:ring-[#2563EB]/20',
+  error: 'border-gio-danger focus:border-gio-danger focus:ring-2 focus:ring-gio-danger/20',
   disabled:
     'bg-[var(--gio-disabled-bg)] text-[var(--gio-disabled-text)] border-[var(--gio-disabled-border)] cursor-not-allowed opacity-75',
 };

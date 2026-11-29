@@ -13,7 +13,7 @@ const VARIANT_CLASSES: Record<CardVariant, string> = {
   statistic: 'gio-glass-panel',
   highlight: 'gio-glass-panel-blue',
   interactive:
-    'gio-glass-panel hover:border-[#3898FF]/60 hover:shadow-[0_14px_34px_-10px_rgba(8,102,245,0.42)] gio-transition cursor-pointer',
+    'gio-glass-panel hover:border-white/[0.18] hover:bg-gio-surface-elevated gio-transition cursor-pointer',
 };
 
 const PADDING_CLASSES: Record<NonNullable<CardProps['padding']>, string> = {
@@ -45,7 +45,7 @@ export const Card: React.FC<CardProps> = ({
   return (
     <div
       className={[
-        'rounded-[22px]',
+        'rounded-xl',
         accentOverride || VARIANT_CLASSES[variant],
         PADDING_CLASSES[padding],
         className,
@@ -80,12 +80,12 @@ export const StatisticCard: React.FC<StatisticCardProps> = ({
 }) => {
   const valueToneClass =
     tone === 'primary'
-      ? 'text-[#7CA0FF]'
+      ? 'text-[#60A5FA]'
       : tone === 'success'
-      ? 'text-[#35D07F]'
+      ? 'text-[#4ADE80]'
       : tone === 'warning'
-      ? 'text-[#FCD34D]'
-      : 'text-white';
+      ? 'text-[#F59E0B]'
+      : 'text-gio-text-primary';
 
   const accent =
     tone === 'primary'
@@ -119,13 +119,13 @@ export const StatisticCard: React.FC<StatisticCardProps> = ({
       {...interactiveProps}
     >
       <div className="flex items-center justify-between gap-2 text-gio-text-secondary min-w-0">
-        <span className="text-xs font-semibold truncate">{label}</span>
+        <span className="text-xs font-medium truncate">{label}</span>
         {icon && <span className="text-gio-text-muted shrink-0">{icon}</span>}
       </div>
-      <div className={`font-display font-black text-xl sm:text-2xl xl:text-[26px] leading-tight tabular-nums tracking-tight break-words ${valueToneClass}`}>
+      <div className={`font-display font-bold text-xl sm:text-2xl leading-tight tabular-nums tracking-tight break-words ${valueToneClass}`}>
         {value}
       </div>
-      {subtext && <div className="text-[11px] text-gio-text-secondary/90 truncate">{subtext}</div>}
+      {subtext && <div className="text-[11px] text-gio-text-muted truncate">{subtext}</div>}
     </Card>
   );
 };

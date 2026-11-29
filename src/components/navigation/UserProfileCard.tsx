@@ -127,16 +127,16 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({
   }
 
   return (
-    <div className="pt-3 border-t border-white/[0.08] space-y-2.5">
+    <div className="space-y-2">
       {currentUser ? (
-        <div className="rounded-2xl border border-white/[0.1] bg-[#0B1730]/80 p-3 space-y-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+        <div className="rounded-xl border border-white/[0.08] bg-gio-surface p-3 space-y-2.5">
           <button
             type="button"
             onClick={onOpenAccount}
-            className="w-full flex items-center gap-2.5 text-left group cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4B74FF]"
+            className="w-full flex items-center gap-2.5 text-left group cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA]"
           >
-            <div className="relative w-10 h-10 rounded-full bg-gradient-to-br from-[#0131CD] to-[#0866F5] text-white font-display font-bold text-xs flex items-center justify-center shrink-0 border border-[#7CA0FF]/45 shadow-[0_0_14px_rgba(8,102,245,0.35)]">
-              <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
+            <div className="relative w-9 h-9 rounded-lg bg-gio-surface-elevated text-gio-text-primary font-display font-bold text-xs flex items-center justify-center shrink-0 border border-white/[0.12]">
+              <div className="w-full h-full rounded-lg overflow-hidden flex items-center justify-center">
                 {currentUser.photoURL && !avatarFailed ? (
                   <img
                     src={currentUser.photoURL}
@@ -151,31 +151,30 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({
               </div>
               <span
                 aria-hidden="true"
-                className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#35D07F] border-2 border-[#0B1730]"
+                className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#4ADE80] border-2 border-gio-surface"
               />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-bold text-gio-white truncate group-hover:text-[#7CA0FF] gio-transition">
+              <div className="text-xs font-semibold text-gio-text-primary truncate group-hover:text-white gio-transition">
                 {displayName}
               </div>
-              <div className="text-[11px] text-gio-text-secondary truncate">{email || t.common.cloudAccount}</div>
+              <div className="text-[11px] text-gio-text-muted truncate">{email || t.common.cloudAccount}</div>
             </div>
           </button>
 
-          {/* Real verification & sync metadata */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${syncMeta.tone}`}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-medium ${syncMeta.tone}`}
             >
               {syncMeta.icon}
               <span>{syncMeta.label}</span>
             </span>
 
             <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-medium ${
                 currentUser.emailVerified
-                  ? 'text-[#35D07F] bg-[#018D3E]/18 border-[rgb(32_201_151/0.3)]'
-                  : 'text-amber-300 bg-amber-500/15 border-amber-500/35'
+                  ? 'text-[#4ADE80] bg-[#16A34A]/14 border-[#22C55E]/30'
+                  : 'text-amber-300 bg-amber-500/12 border-amber-500/30'
               }`}
             >
               {currentUser.emailVerified ? (
@@ -196,14 +195,14 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({
             <button
               type="button"
               onClick={onOpenAccount}
-              className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#12213D]/85 hover:bg-[#1A2D52] border border-white/[0.1] text-gio-text-primary text-[11px] font-semibold active:scale-[0.97] gio-transition cursor-pointer truncate"
+              className="min-h-[34px] px-2.5 py-1 rounded-lg bg-gio-surface-elevated hover:bg-gio-surface-interactive border border-white/[0.1] text-gio-text-primary text-[11px] font-semibold active:scale-[0.98] gio-transition cursor-pointer truncate"
             >
               {t.nav.manageAccount}
             </button>
             <button
               type="button"
               onClick={onRequestSignOut}
-              className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#12213D]/85 hover:bg-rose-500/15 border border-white/[0.1] hover:border-rose-500/40 text-gio-text-secondary hover:text-rose-300 text-[11px] font-semibold active:scale-[0.97] flex items-center justify-center gap-1 gio-transition cursor-pointer"
+              className="min-h-[34px] px-2.5 py-1 rounded-lg bg-gio-surface-elevated hover:bg-rose-500/15 border border-white/[0.1] hover:border-rose-500/35 text-gio-text-secondary hover:text-rose-300 text-[11px] font-semibold active:scale-[0.98] flex items-center justify-center gap-1 gio-transition cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{t.nav.signOut}</span>
@@ -211,23 +210,23 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl border border-white/[0.1] bg-[#0B1730]/80 p-3 space-y-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+        <div className="rounded-xl border border-white/[0.08] bg-gio-surface p-3 space-y-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-[#12213D]/90 border border-white/[0.1] text-[#7CA0FF] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] text-gio-text-secondary flex items-center justify-center shrink-0">
               <HardDrive className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-bold text-gio-white">{t.common.localMode}</div>
-              <div className="text-[11px] text-gio-text-secondary truncate">{t.common.savedInBrowser}</div>
+              <div className="text-xs font-semibold text-gio-text-primary">{t.common.localMode}</div>
+              <div className="text-[11px] text-gio-text-muted truncate">{t.common.savedInBrowser}</div>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onOpenAccount}
-            className="w-full min-h-[42px] px-3 py-2 rounded-full gio-btn-luminous text-white text-xs font-bold active:scale-[0.97] flex items-center justify-center gap-2 gio-transition cursor-pointer"
+            className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] border border-white/[0.12] text-white text-xs font-semibold active:scale-[0.985] flex items-center justify-center gap-2 gio-transition cursor-pointer"
           >
-            <LogIn className="w-4 h-4 shrink-0 gio-icon-bold" aria-hidden="true" />
+            <LogIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>{t.nav.connectCloud}</span>
           </button>
         </div>
