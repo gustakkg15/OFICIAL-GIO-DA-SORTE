@@ -42,7 +42,7 @@ jobs:
 
       - name: Compilar aplicação (Vite)
         env:
-          VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+          VITE_BASE_PATH: ${{ steps.pages.outputs.base_path || '/OFICIAL-GIO-DA-SORTE/' }}
         run: npm run build
 
       - name: Preparar fallback SPA (404.html) e .nojekyll

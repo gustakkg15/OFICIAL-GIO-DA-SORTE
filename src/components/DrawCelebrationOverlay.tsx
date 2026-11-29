@@ -107,9 +107,16 @@ export const DrawCelebrationOverlay: React.FC<DrawCelebrationOverlayProps> = Rea
   }, [isOpen, isDrawing, onClose]);
 
   useEffect(() => {
-    if (isOpen && !isDrawing && winner) {
-      const timer = setTimeout(() => closeBtnRef.current?.focus(), 80);
-      return () => clearTimeout(timer);
+    if (isOpen && !isDrawing && winner !== null) {
+      // Trigger instant celebration burst upon successful winner reveal
+      const burstTimer = setTimeout(() => {
+        fireExtraConfettiBurst();
+      }, 100);
+      const focusTimer = setTimeout(() => closeBtnRef.current?.focus(), 180);
+      return () => {
+        clearTimeout(burstTimer);
+        clearTimeout(focusTimer);
+      };
     }
   }, [isOpen, isDrawing, winner]);
 

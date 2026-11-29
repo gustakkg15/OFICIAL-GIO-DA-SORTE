@@ -53,11 +53,14 @@ export function fireWinnerConfetti() {
   stopWinnerConfetti();
 
   const fire = (opts: confetti.Options) => {
-    confetti({
-      zIndex: 9999,
-      disableForReducedMotion: true,
-      ...opts,
-    });
+    const confettiFn = (confetti as any).default || confetti;
+    if (typeof confettiFn === 'function') {
+      confettiFn({
+        zIndex: 999999,
+        disableForReducedMotion: true,
+        ...opts,
+      });
+    }
   };
 
   // Wave 1 (t = 0ms): High central firework burst above the winner card
@@ -183,11 +186,14 @@ export function fireExtraConfettiBurst() {
   if (isReducedMotionPreferred()) return;
 
   const fire = (opts: confetti.Options) => {
-    confetti({
-      zIndex: 9999,
-      disableForReducedMotion: true,
-      ...opts,
-    });
+    const confettiFn = (confetti as any).default || confetti;
+    if (typeof confettiFn === 'function') {
+      confettiFn({
+        zIndex: 999999,
+        disableForReducedMotion: true,
+        ...opts,
+      });
+    }
   };
 
   fire({
