@@ -301,7 +301,17 @@ export const CommentRaffleProModule: React.FC<CommentRaffleProModuleProps> = ({
     setRaffleTitle('');
     setRules(DEFAULT_COMMENT_RAFFLE_RULES);
     setActiveCertificate(null);
+    setDrawingPhase('idle');
     setDrawError(null);
+    setShowHistory(false);
+    setLocalHistory([]);
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        window.localStorage.removeItem('gio_comment_raffle_local_history_v1');
+      } catch {
+        // Ignore
+      }
+    }
   };
 
   const handleConfirmManualImport = (payload: {
