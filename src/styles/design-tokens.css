@@ -1,0 +1,179 @@
+/**
+ * GIO DA SORTE — DESIGN SYSTEM OFICIAL (FUTURISMO LUMINOSO · LIVE ENTERTAINMENT)
+ * Paleta Oficial Preservada:
+ * - Azul Principal:      #0131CD
+ * - Azul Luminoso:       #0866F5
+ * - Azul Claro:          #7CA0FF
+ * - Fundo Principal:     #050D20
+ * - Cards:               #0B1730
+ * - Superfícies Elevadas:#12213D
+ * - Verde Oficial:       #018D3E
+ * - Verde Luminoso:      #20C997
+ * - Verde Destaque:      #35D07F
+ * - Dourado Premiação:   #F5B942 / #FCD34D
+ * - Efeitos Decorativos: Ciano (#00D2FF) e Violeta (#8B5CF6) controlados
+ */
+
+:root {
+  /* ========================================================================
+   * 1. CORES OFICIAIS & SEMÂNTICAS
+   * ======================================================================== */
+
+  /* Brand Primary — Azul Oficial (#0131CD) & Azul Luminoso (#0866F5) */
+  --gio-primary: #0131CD;
+  --gio-primary-glow: #0866F5;
+  --gio-primary-hover: #0866F5;
+  --gio-primary-active: #01259E;
+  --gio-primary-soft: rgba(8, 102, 245, 0.16);
+  --gio-primary-border: rgba(56, 139, 255, 0.42);
+  --gio-primary-text: #7CA0FF;
+
+  /* Efeitos Luminosos Decorativos (Ciano & Violeta conforme referências) */
+  --gio-cyan: #00D2FF;
+  --gio-cyan-soft: rgba(0, 210, 255, 0.16);
+  --gio-violet: #8B5CF6;
+  --gio-violet-soft: rgba(139, 92, 246, 0.18);
+
+  /* Brand Success — Verde Oficial (#018D3E) & Esmeralda Luminoso (#20C997) */
+  --gio-success: #018D3E;
+  --gio-success-glow: #20C997;
+  --gio-success-bright: #35D07F;
+  --gio-success-hover: #02A649;
+  --gio-success-active: #017031;
+  --gio-success-soft: rgba(32, 201, 151, 0.15);
+  --gio-success-border: rgba(32, 201, 151, 0.45);
+  --gio-success-text: #35D07F;
+
+  /* Premiação — Dourado Exclusivo (Troféus, Coroas, Louros) */
+  --gio-gold: #F5B942;
+  --gio-gold-bright: #FCD34D;
+  --gio-gold-soft: rgba(245, 185, 66, 0.15);
+  --gio-gold-border: rgba(245, 185, 66, 0.42);
+
+  /* Superfícies Profundas & Glassmorphism */
+  --gio-white: #FFFFFF;
+  --gio-bg: #050D20;
+  --gio-bg-deep: #040A18;
+  --gio-surface: #0B1730;
+  --gio-surface-elevated: #12213D;
+  --gio-surface-interactive: #172B52;
+  --gio-glass-bg: linear-gradient(155deg, rgba(18, 33, 61, 0.84) 0%, rgba(8, 17, 38, 0.92) 100%);
+  --gio-glass-bg-strong: linear-gradient(155deg, rgba(20, 38, 72, 0.92) 0%, rgba(7, 15, 34, 0.96) 100%);
+
+  /* Bordas Luminosas & Divisores */
+  --gio-border: rgba(65, 112, 204, 0.28);
+  --gio-border-subtle: rgba(255, 255, 255, 0.08);
+  --gio-border-strong: rgba(96, 155, 255, 0.44);
+  --gio-border-focus: #38BDF8;
+
+  /* Textos de Alto Contraste WCAG AA */
+  --gio-text-primary: #F8FAFC;
+  --gio-text-secondary: #9FB3D1;
+  --gio-text-muted: #859BC0;
+
+  /* Estados Semânticos */
+  --gio-warning: #F5B942;
+  --gio-warning-hover: #D97706;
+  --gio-warning-soft: rgba(245, 185, 66, 0.14);
+  --gio-warning-border: rgba(245, 185, 66, 0.38);
+
+  --gio-danger: #F05262;
+  --gio-danger-hover: #DC2626;
+  --gio-danger-soft: rgba(240, 82, 98, 0.16);
+  --gio-danger-border: rgba(240, 82, 98, 0.42);
+
+  --gio-disabled-bg: rgba(18, 33, 61, 0.72);
+  --gio-disabled-text: #859BC0;
+  --gio-disabled-border: rgba(65, 112, 204, 0.2);
+
+  /* ========================================================================
+   * 2. TIPOGRAFIA
+   * ======================================================================== */
+  --gio-font-display: 'Outfit', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --gio-font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --gio-font-mono: 'JetBrains Mono', monospace;
+
+  --gio-text-2xl: clamp(1.5rem, 2.5vw, 2.15rem);
+  --gio-text-xl: clamp(1.25rem, 2vw, 1.5rem);
+  --gio-text-lg: 1.125rem;
+  --gio-text-base: 0.9375rem;
+  --gio-text-sm: 0.8125rem;
+  --gio-text-xs: 0.75rem;
+
+  --gio-weight-regular: 400;
+  --gio-weight-medium: 500;
+  --gio-weight-semibold: 600;
+  --gio-weight-bold: 700;
+  --gio-weight-black: 800;
+
+  --gio-leading-tight: 1.18;
+  --gio-leading-snug: 1.35;
+  --gio-leading-normal: 1.55;
+
+  /* ========================================================================
+   * 3. ESPAÇAMENTO
+   * ======================================================================== */
+  --gio-space-1: 0.25rem;
+  --gio-space-2: 0.5rem;
+  --gio-space-3: 0.75rem;
+  --gio-space-4: 1rem;
+  --gio-space-5: 1.25rem;
+  --gio-space-6: 1.5rem;
+  --gio-space-8: 2rem;
+  --gio-space-10: 2.5rem;
+  --gio-space-12: 3rem;
+
+  /* ========================================================================
+   * 4. RAIOS ORGÂNICOS & SOMBRAS LUMINOSAS
+   * ======================================================================== */
+  --gio-radius-sm: 0.75rem;    /* 12px */
+  --gio-radius-md: 1rem;       /* 16px */
+  --gio-radius-lg: 1.25rem;    /* 20px */
+  --gio-radius-xl: 1.5rem;     /* 24px */
+  --gio-radius-2xl: 1.75rem;   /* 28px */
+
+  --gio-border-width: 1px;
+  --gio-border-width-strong: 1.5px;
+
+  --gio-shadow-sm: 0 6px 20px -4px rgba(2, 6, 20, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --gio-shadow-md: 0 14px 36px -8px rgba(2, 6, 20, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --gio-shadow-lg: 0 28px 64px -12px rgba(2, 6, 20, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --gio-shadow-primary: 0 8px 26px -4px rgba(8, 102, 245, 0.58), 0 0 18px rgba(0, 210, 255, 0.25);
+  --gio-shadow-success: 0 8px 26px -4px rgba(1, 141, 62, 0.55), 0 0 20px rgba(32, 201, 151, 0.35);
+  --gio-shadow-violet: 0 8px 28px -4px rgba(139, 92, 246, 0.45);
+  --gio-shadow-gold: 0 8px 24px -4px rgba(245, 185, 66, 0.35);
+
+  --gio-focus-ring: 0 0 0 2px #050D20, 0 0 0 4px #38BDF8;
+
+  /* ========================================================================
+   * 5. ANIMAÇÕES & TRANSIÇÕES (Design Engineering Standards)
+   * ======================================================================== */
+  --gio-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --gio-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --gio-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --gio-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --gio-duration-press: 120ms;
+  --gio-duration-fast: 140ms;
+  --gio-duration-normal: 180ms;
+  --gio-duration-modal: 220ms;
+  --gio-duration-drawer: 280ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --gio-duration-press: 0ms;
+    --gio-duration-fast: 0ms;
+    --gio-duration-normal: 0ms;
+    --gio-duration-modal: 120ms;
+    --gio-duration-drawer: 120ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

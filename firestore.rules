@@ -1,0 +1,428 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default-deny all unspecified operations
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // SHARED AUTHENTICATION, OWNERSHIP & FORMAT HELPERS
+    // =========================================================================
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_:\\-]+$');
+    }
+
+    function isValidPublicRaffleCode(code) {
+      return isValidId(code) && code.size() >= 2 && code.size() <= 64;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isIncomingOwnedByCaller() {
+      return isSignedIn() && incoming().ownerUid is string && incoming().ownerUid == request.auth.uid;
+    }
+
+    function isExistingOwnedByCaller() {
+      return isSignedIn() && existing().ownerUid is string && existing().ownerUid == request.auth.uid;
+    }
+
+    function isOwnerUidUnchanged() {
+      return incoming().ownerUid == existing().ownerUid;
+    }
+
+    function isValidIsoTimestamp(ts) {
+      return ts is string && ts.size() >= 10 && ts.size() <= 64;
+    }
+
+    function isSha256Hex(value) {
+      return value is string && value.size() == 64 && value.matches('^[a-fA-F0-9]{64}$');
+    }
+
+    // =========================================================================
+    // CORE ORGANIZER PROFILES & PRIVATE WORKSPACES
+    // =========================================================================
+
+    // Strict allowlist blocks client-side privilege escalation (role, plan,
+    // subscriptionStatus, isAdmin, entitlements, billing IDs, etc.).
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() <= 256
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 128))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    function isValidRaffle(data, userId) {
+      return data.keys().hasAll(['userId', 'settings', 'participants'])
+        && data.keys().hasOnly(['userId', 'title', 'accentColor', 'settings', 'participants', 'winners', 'createdAt', 'updatedAt'])
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && (!('title' in data) || (data.title is string && data.title.size() <= 160))
+        && (!('accentColor' in data) || (data.accentColor is string && data.accentColor.size() <= 32))
+        && data.settings is map
+        && data.settings.keys().size() <= 40
+        && data.participants is list
+        && data.participants.size() <= 10000
+        && (!('winners' in data) || (data.winners is list && data.winners.size() <= 1000))
+        && (!('createdAt' in data) || (data.createdAt is number || (data.createdAt is string && data.createdAt.size() <= 64)))
+        && (!('updatedAt' in data) || ((data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is number));
+    }
+
+    function isValidPublicRaffle(data, raffleCode) {
+      return data.keys().hasAll(['code', 'userId', 'settings', 'participants'])
+        && data.keys().hasOnly(['code', 'userId', 'title', 'organizerName', 'settings', 'participants', 'winners', 'updatedAt', 'isLive'])
+        && data.code is string
+        && data.code == raffleCode
+        && data.code.size() >= 2
+        && data.code.size() <= 64
+        && data.userId is string
+        && data.userId == request.auth.uid
+        && (!('title' in data) || (data.title is string && data.title.size() <= 160))
+        && (!('organizerName' in data) || (data.organizerName is string && data.organizerName.size() <= 128))
+        && data.settings is map
+        && data.settings.keys().size() <= 40
+        && !('supportPixKey' in data.settings)
+        && !('supportPaypalEmail' in data.settings)
+        && data.participants is list
+        && data.participants.size() <= 10000
+        && (!('winners' in data) || (data.winners is list && data.winners.size() <= 1000))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64))
+        && (!('isLive' in data) || data.isLive is bool);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && (!('createdAt' in existing()) || ('createdAt' in incoming() && incoming().createdAt == existing().createdAt))
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt', 'createdAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /raffles/{raffleId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(raffleId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(raffleId) && isValidRaffle(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(raffleId)
+          && isValidRaffle(incoming(), userId)
+          && incoming().userId == existing().userId
+          && (!('createdAt' in existing()) || !(existing().createdAt is number) || ('createdAt' in incoming() && incoming().createdAt == existing().createdAt));
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(raffleId);
+      }
+    }
+
+    // Public raffles: direct document reads and writes are strictly owner-scoped.
+    // External public access is served exclusively via sanitized backend API (/api/public-raffles/*) using Admin SDK.
+    match /public_raffles/{raffleCode} {
+      allow get: if isSignedIn() && isValidPublicRaffleCode(raffleCode) && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidPublicRaffleCode(raffleCode) && isValidPublicRaffle(incoming(), raffleCode);
+      allow update: if isSignedIn() && isValidPublicRaffleCode(raffleCode)
+        && existing().userId == request.auth.uid
+        && isValidPublicRaffle(incoming(), raffleCode)
+        && incoming().userId == existing().userId
+        && incoming().code == existing().code;
+      allow delete: if isSignedIn() && isValidPublicRaffleCode(raffleCode) && existing().userId == request.auth.uid;
+    }
+
+    // =========================================================================
+    // SORTEIO POR COMENTÁRIO PRO — Strict ownerUid Isolation & Immutability
+    // =========================================================================
+
+    function isValidCommentRaffle(data, raffleId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'title', 'status', 'completeness', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'organizerName', 'title', 'status', 'completeness', 'source', 'rules', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == raffleId && data.id.size() <= 128
+        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && (!('organizerName' in data) || (data.organizerName is string && data.organizerName.size() <= 128))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.status in ['draft', 'collecting', 'ready', 'locked', 'drawn']
+        && data.completeness in ['COMPLETE', 'PARTIAL', 'UNKNOWN']
+        && (!('source' in data) || (data.source is map && data.source.keys().size() <= 20))
+        && (!('rules' in data) || (data.rules is map && data.rules.keys().size() <= 20))
+        && isValidIsoTimestamp(data.createdAt)
+        && (!('updatedAt' in data) || isValidIsoTimestamp(data.updatedAt));
+    }
+
+    function isValidCommentSource(data, sourceId) {
+      return data.keys().hasAll(['id', 'raffleId', 'ownerUid', 'platform', 'normalizedUrl', 'postId'])
+        && data.keys().hasOnly(['id', 'raffleId', 'ownerUid', 'platform', 'normalizedUrl', 'postId'])
+        && data.id is string && data.id == sourceId && data.id.size() <= 128
+        && data.raffleId is string && data.raffleId.size() >= 1 && data.raffleId.size() <= 128
+        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && data.platform in ['tiktok', 'instagram', 'x', 'youtube', 'facebook']
+        && data.normalizedUrl is string && data.normalizedUrl.size() >= 1 && data.normalizedUrl.size() <= 2048
+        && data.postId is string && data.postId.size() >= 1 && data.postId.size() <= 256;
+    }
+
+    function isValidCommentCollectionJob(data, jobId) {
+      return data.keys().hasAll(['id', 'raffleId', 'ownerUid', 'platform', 'status', 'completeness'])
+        && data.keys().hasOnly(['id', 'raffleId', 'ownerUid', 'platform', 'status', 'completeness', 'receivedCount', 'persistedCount', 'pagesFetched', 'startedAt'])
+        && data.id is string && data.id == jobId && data.id.size() <= 128
+        && data.raffleId is string && data.raffleId.size() >= 1 && data.raffleId.size() <= 128
+        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && data.platform in ['tiktok', 'instagram', 'x', 'youtube', 'facebook']
+        && data.status is string && data.status.size() >= 1 && data.status.size() <= 32
+        && data.completeness in ['COMPLETE', 'PARTIAL', 'UNKNOWN']
+        && (!('receivedCount' in data) || (data.receivedCount is int && data.receivedCount >= 0 && data.receivedCount <= 1000000))
+        && (!('persistedCount' in data) || (data.persistedCount is int && data.persistedCount >= 0 && data.persistedCount <= 1000000))
+        && (!('pagesFetched' in data) || (data.pagesFetched is int && data.pagesFetched >= 0 && data.pagesFetched <= 10000))
+        && (!('startedAt' in data) || isValidIsoTimestamp(data.startedAt));
+    }
+
+    function isValidCommentEvent(data, eventId) {
+      return data.keys().hasAll(['id', 'raffleId', 'ownerUid', 'platform', 'platformCommentId', 'displayName', 'text'])
+        && data.keys().hasOnly(['id', 'raffleId', 'ownerUid', 'platform', 'platformCommentId', 'displayName', 'text', 'eligible'])
+        && data.id is string && data.id == eventId && data.id.size() <= 160
+        && data.raffleId is string && data.raffleId.size() >= 1 && data.raffleId.size() <= 128
+        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && data.platform in ['tiktok', 'instagram', 'x', 'youtube', 'facebook']
+        && data.platformCommentId is string && data.platformCommentId.size() >= 1 && data.platformCommentId.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 160
+        && data.text is string && data.text.size() <= 2500
+        && (!('eligible' in data) || data.eligible is bool);
+    }
+
+    function isValidCommentParticipant(data, participantId) {
+      return data.keys().hasAll(['id', 'raffleId', 'ownerUid', 'platform', 'displayName', 'totalComments'])
+        && data.keys().hasOnly(['id', 'raffleId', 'ownerUid', 'platform', 'displayName', 'totalComments', 'entriesCount', 'eligible', 'manualExcluded'])
+        && data.id is string && data.id == participantId && data.id.size() <= 128
+        && data.raffleId is string && data.raffleId.size() >= 1 && data.raffleId.size() <= 128
+        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && data.platform in ['tiktok', 'instagram', 'x', 'youtube', 'facebook']
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 160
+        && data.totalComments is int && data.totalComments >= 0 && data.totalComments <= 100000
+        && (!('entriesCount' in data) || (data.entriesCount is int && data.entriesCount >= 0 && data.entriesCount <= 100000))
+        && (!('eligible' in data) || data.eligible is bool)
+        && (!('manualExcluded' in data) || data.manualExcluded is bool);
+    }
+
+    function isValidCommentDrawSnapshot(data, snapshotId) {
+      return data.keys().hasAll([
+          'id', 'raffleId', 'ownerUid', 'title', 'platform', 'sourceUrl', 'postId',
+          'dataOrigin', 'dataOriginLabel', 'collectionStatus', 'rules',
+          'eligibleEntriesCount', 'uniqueParticipantsCount', 'snapshotHash',
+          'commitmentHash', 'sealedServerSeed', 'sealKeyMode', 'frozenAt', 'entriesJson'
+        ])
+        && data.keys().hasOnly([
+          'id', 'raffleId', 'ownerUid', 'title', 'platform', 'sourceUrl', 'postId',
+          'dataOrigin', 'dataOriginLabel', 'collectionStatus', 'rules',
+          'eligibleEntriesCount', 'uniqueParticipantsCount', 'snapshotHash',
+          'commitmentHash', 'sealedServerSeed', 'sealKeyMode', 'frozenAt', 'entriesJson'
+        ])
+        && data.id is string && data.id == snapshotId && data.id.size() <= 128
+        && data.raffleId is string && data.raffleId.size() >= 1 && data.raffleId.size() <= 128
+        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.platform in ['tiktok', 'instagram']
+        && data.sourceUrl is string && data.sourceUrl.size() >= 1 && data.sourceUrl.size() <= 2048
+        && data.postId is string && data.postId.size() <= 256
+        && data.dataOrigin in ['manual_paste', 'manual_csv', 'manual_txt', 'official_auto']
+        && data.dataOriginLabel is string && data.dataOriginLabel.size() <= 128
+        && data.collectionStatus in ['unavailable', 'partial', 'complete']
+        && data.rules is map && data.rules.keys().size() <= 16
+        && data.eligibleEntriesCount is int && data.eligibleEntriesCount >= 1 && data.eligibleEntriesCount <= 2500
+        && data.uniqueParticipantsCount is int && data.uniqueParticipantsCount >= 1 && data.uniqueParticipantsCount <= 2500
+        && isSha256Hex(data.snapshotHash)
+        && isSha256Hex(data.commitmentHash)
+        && data.sealedServerSeed is string && data.sealedServerSeed.size() >= 10 && data.sealedServerSeed.size() <= 512
+        && data.sealKeyMode in ['env_shared_secret', 'dev_ephemeral_only']
+        && isValidIsoTimestamp(data.frozenAt)
+        && data.entriesJson is string && data.entriesJson.size() >= 2 && data.entriesJson.size() <= 900000;
+    }
+
+    function isValidCommentDrawExecution(data, executionId) {
+      return data.keys().hasAll([
+          'id', 'snapshotId', 'raffleId', 'ownerUid', 'title', 'platform', 'sourceUrl',
+          'postId', 'dataOrigin', 'dataOriginLabel', 'dataAuthenticityDisclaimer',
+          'algorithm', 'coordinationMode', 'sealKeyMode', 'snapshotHash', 'commitmentHash',
+          'serverSeedRevealed', 'resultHash', 'idempotencyKey', 'eligibleEntriesCount',
+          'uniqueParticipantsCount', 'rules', 'winners', 'frozenAt', 'executedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'snapshotId', 'raffleId', 'ownerUid', 'title', 'platform', 'sourceUrl',
+          'postId', 'dataOrigin', 'dataOriginLabel', 'dataAuthenticityDisclaimer',
+          'algorithm', 'coordinationMode', 'sealKeyMode', 'snapshotHash', 'commitmentHash',
+          'serverSeedRevealed', 'resultHash', 'idempotencyKey', 'eligibleEntriesCount',
+          'uniqueParticipantsCount', 'rules', 'winners', 'frozenAt', 'executedAt'
+        ])
+        && data.id is string && data.id == executionId && data.id.size() <= 160
+        && data.snapshotId is string && data.snapshotId.size() >= 1 && data.snapshotId.size() <= 128
+        && data.id == 'exec_' + data.snapshotId
+        && data.raffleId is string && data.raffleId.size() >= 1 && data.raffleId.size() <= 128
+        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.platform in ['tiktok', 'instagram']
+        && data.sourceUrl is string && data.sourceUrl.size() >= 1 && data.sourceUrl.size() <= 2048
+        && data.postId is string && data.postId.size() <= 256
+        && data.dataOrigin in ['manual_paste', 'manual_csv', 'manual_txt', 'official_auto']
+        && data.dataOriginLabel is string && data.dataOriginLabel.size() <= 128
+        && data.dataAuthenticityDisclaimer is string && data.dataAuthenticityDisclaimer.size() <= 1000
+        && data.algorithm is string && data.algorithm.size() <= 160
+        && data.coordinationMode == 'firestore_atomic_precondition'
+        && data.sealKeyMode in ['env_shared_secret', 'dev_ephemeral_only']
+        && isSha256Hex(data.snapshotHash)
+        && isSha256Hex(data.commitmentHash)
+        && isSha256Hex(data.serverSeedRevealed)
+        && isSha256Hex(data.resultHash)
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
+        && data.eligibleEntriesCount is int && data.eligibleEntriesCount >= 1 && data.eligibleEntriesCount <= 2500
+        && data.uniqueParticipantsCount is int && data.uniqueParticipantsCount >= 1 && data.uniqueParticipantsCount <= 2500
+        && data.rules is map && data.rules.keys().size() <= 16
+        && data.winners is list && data.winners.size() >= 1 && data.winners.size() <= 50
+        && isValidIsoTimestamp(data.frozenAt)
+        && isValidIsoTimestamp(data.executedAt);
+    }
+
+    function isValidCommentDrawAudit(data, auditId) {
+      return data.keys().hasAll([
+          'id', 'raffleId', 'ownerUid', 'actorUid', 'action',
+          'snapshotId', 'snapshotHash', 'commitmentHash', 'dataOrigin', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'raffleId', 'ownerUid', 'actorUid', 'action',
+          'snapshotId', 'executionId', 'snapshotHash', 'commitmentHash', 'dataOrigin', 'createdAt'
+        ])
+        && data.id is string && data.id == auditId && data.id.size() <= 160
+        && data.raffleId is string && data.raffleId.size() >= 1 && data.raffleId.size() <= 128
+        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && data.actorUid is string && data.actorUid == request.auth.uid
+        && data.action in ['SNAPSHOT_COMMITTED', 'DRAW_EXECUTED']
+        && data.snapshotId is string && data.snapshotId.size() >= 1 && data.snapshotId.size() <= 128
+        && (!('executionId' in data) || (data.executionId is string && data.executionId.size() >= 1 && data.executionId.size() <= 160))
+        && (data.action != 'DRAW_EXECUTED' || ('executionId' in data && data.executionId == 'exec_' + data.snapshotId))
+        && isSha256Hex(data.snapshotHash)
+        && isSha256Hex(data.commitmentHash)
+        && data.dataOrigin in ['manual_paste', 'manual_csv', 'manual_txt', 'official_auto']
+        && isValidIsoTimestamp(data.createdAt);
+    }
+
+    function isValidSocialConnection(data, connectionId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'platform', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'platform', 'status', 'accountName', 'updatedAt'])
+        && data.id is string && data.id == connectionId && data.id.size() <= 160
+        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && data.platform in ['tiktok', 'instagram', 'x', 'youtube', 'facebook']
+        && data.status is string && data.status.size() >= 1 && data.status.size() <= 32
+        && (!('accountName' in data) || (data.accountName is string && data.accountName.size() <= 160))
+        && isValidIsoTimestamp(data.updatedAt)
+        && !('accessToken' in data)
+        && !('refreshToken' in data);
+    }
+
+    match /comment_raffles/{raffleId} {
+      allow read: if isExistingOwnedByCaller();
+      allow create: if isValidId(raffleId) && isIncomingOwnedByCaller() && isValidCommentRaffle(incoming(), raffleId);
+      allow update: if isValidId(raffleId) && isExistingOwnedByCaller() && isOwnerUidUnchanged()
+        && isValidCommentRaffle(incoming(), raffleId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(raffleId) && isExistingOwnedByCaller();
+    }
+
+    match /comment_sources/{sourceId} {
+      allow read: if isExistingOwnedByCaller();
+      allow create: if isValidId(sourceId) && isIncomingOwnedByCaller() && isValidCommentSource(incoming(), sourceId);
+      allow update: if isValidId(sourceId) && isExistingOwnedByCaller() && isOwnerUidUnchanged()
+        && isValidCommentSource(incoming(), sourceId)
+        && incoming().id == existing().id
+        && incoming().raffleId == existing().raffleId;
+      allow delete: if isValidId(sourceId) && isExistingOwnedByCaller();
+    }
+
+    match /comment_collection_jobs/{jobId} {
+      allow read: if isExistingOwnedByCaller();
+      allow create: if isValidId(jobId) && isIncomingOwnedByCaller() && isValidCommentCollectionJob(incoming(), jobId);
+      allow update: if isValidId(jobId) && isExistingOwnedByCaller() && isOwnerUidUnchanged()
+        && isValidCommentCollectionJob(incoming(), jobId)
+        && incoming().id == existing().id
+        && incoming().raffleId == existing().raffleId;
+      allow delete: if isValidId(jobId) && isExistingOwnedByCaller();
+    }
+
+    match /comment_events/{eventId} {
+      allow read: if isExistingOwnedByCaller();
+      allow create: if isValidId(eventId) && isIncomingOwnedByCaller() && isValidCommentEvent(incoming(), eventId);
+      allow update: if isValidId(eventId) && isExistingOwnedByCaller() && isOwnerUidUnchanged()
+        && isValidCommentEvent(incoming(), eventId)
+        && incoming().id == existing().id
+        && incoming().raffleId == existing().raffleId;
+      allow delete: if isValidId(eventId) && isExistingOwnedByCaller();
+    }
+
+    match /comment_participants/{participantId} {
+      allow read: if isExistingOwnedByCaller();
+      allow create: if isValidId(participantId) && isIncomingOwnedByCaller() && isValidCommentParticipant(incoming(), participantId);
+      allow update: if isValidId(participantId) && isExistingOwnedByCaller() && isOwnerUidUnchanged()
+        && isValidCommentParticipant(incoming(), participantId)
+        && incoming().id == existing().id
+        && incoming().raffleId == existing().raffleId;
+      allow delete: if isValidId(participantId) && isExistingOwnedByCaller();
+    }
+
+    // Immutable Draw Snapshots: written strictly by backend Admin SDK (all client writes denied)
+    match /comment_draw_snapshots/{snapshotId} {
+      allow read: if isExistingOwnedByCaller();
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Immutable Draw Executions: written strictly by backend Admin SDK (all client writes denied)
+    match /comment_draw_executions/{executionId} {
+      allow read: if isExistingOwnedByCaller();
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Append-only Audits: written strictly by backend Admin SDK (all client writes denied)
+    match /comment_draw_audits/{auditId} {
+      allow read: if isExistingOwnedByCaller();
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Public non-sensitive connection metadata (never contains tokens)
+    match /social_connections/{connectionId} {
+      allow read: if isExistingOwnedByCaller();
+      allow create: if isValidId(connectionId) && isIncomingOwnedByCaller() && isValidSocialConnection(incoming(), connectionId);
+      allow update: if isValidId(connectionId) && isExistingOwnedByCaller() && isOwnerUidUnchanged()
+        && isValidSocialConnection(incoming(), connectionId)
+        && incoming().id == existing().id
+        && incoming().platform == existing().platform;
+      allow delete: if isValidId(connectionId) && isExistingOwnedByCaller();
+    }
+
+    // Strictly backend-only encrypted OAuth tokens: NEVER readable or writable by any client
+    match /social_tokens/{tokenId} {
+      allow read, write: if false;
+    }
+  }
+}

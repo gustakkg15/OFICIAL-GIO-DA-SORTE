@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <script>
+      (function () {
+        // 1. Neutralize Vite HMR/ping WebSockets in preview iframes where HMR is disabled,
+        // preventing even browser-cached /@vite/client scripts from throwing at line 225.
+        var NativeWS = window.WebSocket;
+        if (typeof NativeWS === 'function') {
+          function SafeWebSocket(url, protocols) {
+            var protoStr = Array.isArray(protocols) ? protocols.join(',') : String(protocols || '');
+            var urlStr = String(url || '');
+            if (
+              protoStr.indexOf('vite-hmr') !== -1 ||
+              protoStr.indexOf('vite-ping') !== -1 ||
+              urlStr.indexOf(':24678') !== -1
+            ) {
+              var dummy = new EventTarget();
+              dummy.url = urlStr;
+              dummy.protocol = protoStr;
+              dummy.readyState = 1; // OPEN
+              dummy.OPEN = 1;
+              dummy.CONNECTING = 0;
+              dummy.CLOSING = 2;
+              dummy.CLOSED = 3;
+              dummy.send = function () {};
+              dummy.close = function () {};
+              return dummy;
+            }
+            return protocols !== undefined ? new NativeWS(url, protocols) : new NativeWS(url);
+          }
+          SafeWebSocket.prototype = NativeWS.prototype;
+          SafeWebSocket.CONNECTING = NativeWS.CONNECTING;
+          SafeWebSocket.OPEN = NativeWS.OPEN;
+          SafeWebSocket.CLOSING = NativeWS.CLOSING;
+          SafeWebSocket.CLOSED = NativeWS.CLOSED;
+          try {
+            window.WebSocket = SafeWebSocket;
+          } catch (_) {}
+        }
+
+        // 2. Suppress third-party browser extension & Vite HMR WebSocket noise
+        function isIgnorableNoise(msg, src) {
+          var s = String(msg || '') + '\n' + String(src || '');
+          return (
+            s.indexOf('chrome-extension://') !== -1 ||
+            s.indexOf('moz-extension://') !== -1 ||
+            s.indexOf('safari-extension://') !== -1 ||
+            s.indexOf('Failed to connect to MetaMask') !== -1 ||
+            s.indexOf('@vite/client') !== -1 ||
+            s.indexOf('SendBeforeConnectError') !== -1 ||
+            s.indexOf('send was called before connect') !== -1 ||
+            s.indexOf('WebSocket closed without opened') !== -1 ||
+            s.indexOf('[vite] failed to connect to websocket') !== -1
+          );
+        }
+
+        window.addEventListener(
+          'unhandledrejection',
+          function (e) {
+            var r = e && e.reason;
+            var msg = typeof r === 'string' ? r : (r && r.message) || '';
+            var stack = (r && r.stack) || '';
+            if (isIgnorableNoise(msg, stack)) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+
+        window.addEventListener(
+          'error',
+          function (e) {
+            var msg = (e && e.message) || '';
+            var src = ((e && e.filename) || '') + '\n' + ((e && e.error && e.error.stack) || '');
+            if (isIgnorableNoise(msg, src)) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>GIO DA SORTE</title>
+    <meta name="description" content="GIO DA SORTE - Sistema de sorteio proporcional por moedas e bilhetes da sorte com animações, efeitos sonoros e roleta interativa." />
+    <meta property="og:title" content="GIO DA SORTE" />
+    <meta property="og:description" content="GIO DA SORTE - Sistema de sorteio proporcional por moedas e bilhetes da sorte com animações, efeitos sonoros e roleta interativa." />
+    <meta property="og:image" content="/assets/aistudio/Logo__G__neon_com_trevo_verde_a2633fdd.png" />
+    <meta property="og:type" content="website" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#050D20" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="GIO DA SORTE" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=JetBrains+Mono:wght@500;700&family=Oswald:wght@700&family=Outfit:wght@400;500;600;700;800;900&family=Playfair+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  </head>
+  <body class="bg-[#050D20] text-[#F8FAFC] min-h-[100dvh] selection:bg-[#0866F5] selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
