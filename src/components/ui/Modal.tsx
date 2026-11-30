@@ -111,6 +111,8 @@ export const Modal: React.FC<ModalProps> = ({
         <div
           ref={dialogRef}
           tabIndex={-1}
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
           className={`bg-gio-surface border border-white/[0.12] w-full ${MAX_WIDTH_CLASSES[maxWidth]} rounded-2xl shadow-[var(--gio-shadow-lg)] overflow-hidden flex flex-col max-h-[92dvh] my-auto animate-gio-modal focus:outline-none`}
         >
           <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3 bg-gio-surface-elevated/60 shrink-0">

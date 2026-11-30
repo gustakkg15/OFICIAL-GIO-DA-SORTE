@@ -189,6 +189,7 @@ export interface PrivateRaffleSnapshot {
 export function createBaseDefaultSettings(): RaffleSettings {
   return {
     ...DEFAULT_SETTINGS,
+    raffleCode: generateRaffleCode(),
     drawMode: 'drum',
     prizes: [
       { id: 'pz1', name: '1º Lugar - Prêmio Principal', rank: 1 },

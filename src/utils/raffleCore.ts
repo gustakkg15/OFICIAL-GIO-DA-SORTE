@@ -1,4 +1,5 @@
 import { Participant, RaffleSettings, ComputedRaffle, Winner } from '../types';
+import { generateRaffleCode } from './raffle';
 
 export const DEFAULT_SETTINGS: RaffleSettings = {
   rate: 100,
@@ -13,7 +14,7 @@ export const DEFAULT_SETTINGS: RaffleSettings = {
   winnerSound: 'fanfare',
   soundEnabled: true,
   clearParticipantsOnFinish: false,
-  raffleCode: 'GIO-7492',
+  raffleCode: generateRaffleCode(),
   organizerName: 'Sorteador Oficial',
   raffleTitle: 'Sorteio Oficial GIO DA SORTE',
   prizeName: 'Prêmio Principal',
