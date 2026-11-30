@@ -33,22 +33,35 @@ jobs:
         with:
           bun-version: latest
 
-      - name: Configurar GitHub Pages e detectar base path
-        id: pages
-        uses: actions/configure-pages@v5
+      - name: Detectar Domínio Personalizado (CNAME) ou Subdiretório Pages
+        id: base
+        run: |
+          if [ -f "CNAME" ]; then
+            echo "has_cname=true" >> $GITHUB_OUTPUT
+            echo "base_path=/" >> $GITHUB_OUTPUT
+            echo "Detectado arquivo CNAME. Definindo base_path=/"
+          else
+            echo "has_cname=false" >> $GITHUB_OUTPUT
+            echo "base_path=/OFICIAL-GIO-DA-SORTE/" >> $GITHUB_OUTPUT
+            echo "Nenhum CNAME encontrado. Definindo base_path=/OFICIAL-GIO-DA-SORTE/"
+          fi
 
       - name: Instalar dependências
         run: bun install --frozen-lockfile
 
       - name: Compilar aplicação (Vite)
         env:
-          VITE_BASE_PATH: ${{ steps.pages.outputs.base_path || '/OFICIAL-GIO-DA-SORTE/' }}
+          VITE_BASE_PATH: ${{ steps.base.outputs.base_path }}
         run: npm run build
 
-      - name: Preparar fallback SPA (404.html) e .nojekyll
+      - name: Preparar fallback SPA (404.html), .nojekyll e CNAME
         run: |
           cp dist/index.html dist/404.html
           touch dist/.nojekyll
+          if [ -f "CNAME" ]; then
+            cp CNAME dist/CNAME
+            echo "Copiado CNAME para dist/CNAME"
+          fi
 
       - name: Publicar artefato do GitHub Pages
         uses: actions/upload-pages-artifact@v3
