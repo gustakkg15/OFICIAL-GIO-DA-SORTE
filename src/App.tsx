@@ -30,6 +30,7 @@ import {
   setWinnerSound,
   playTick,
   playWinnerFanfare,
+  playCoinChime,
 } from './utils/audio';
 import { fireWinnerConfetti, stopWinnerConfetti } from './utils/confetti';
 import { triggerHaptic } from './utils/haptics';
@@ -1604,6 +1605,9 @@ export default function App() {
     setSoundActive((prev) => {
       const next = !prev;
       setSoundEnabled(next);
+      if (next) {
+        playCoinChime();
+      }
       return next;
     });
   }, []);

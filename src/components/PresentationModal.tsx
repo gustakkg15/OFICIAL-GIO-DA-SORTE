@@ -11,6 +11,7 @@ import {
 import { GioBrandLogo } from './ui/GioBrandLogo';
 import { getDynamicTicketFontClass } from '../utils/ticketSizing';
 import { triggerHaptic } from '../utils/haptics';
+import { playCoinChime } from '../utils/audio';
 import {
   SequentialSpinIndicator,
   SequentialTransitionBanner,
@@ -102,7 +103,13 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
-            onClick={onToggleSound}
+            onClick={() => {
+              triggerHaptic('light');
+              onToggleSound();
+              if (!soundEnabled) {
+                playCoinChime();
+              }
+            }}
             aria-label={soundEnabled ? 'Silenciar som' : 'Ativar som'}
             className="min-w-[44px] min-h-[44px] p-2.5 text-gio-text-secondary hover:text-white bg-[#12213D]/85 border border-white/[0.12] hover:border-[#7CA0FF]/45 active:scale-[0.95] rounded-full flex items-center justify-center gio-transition cursor-pointer gio-icon-nav"
             title="Alternar som"
