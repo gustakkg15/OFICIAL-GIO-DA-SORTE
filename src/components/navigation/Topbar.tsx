@@ -9,6 +9,7 @@ import {
   User as UserIcon,
   Download,
   Cloud,
+  LogOut,
 } from 'lucide-react';
 import { AppTabId, TAB_META } from './navConfig';
 import { GioLogo } from '../ui/GioLogo';
@@ -29,6 +30,7 @@ export interface TopbarProps {
   isMobileDrawerOpen: boolean;
   currentUser: FirebaseUser | null;
   onOpenAccount: () => void;
+  onRequestSignOut?: () => void;
   onToggleSidebar?: () => void;
   variant?: 'mobile-tablet' | 'desktop';
 }
@@ -43,6 +45,7 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
   isMobileDrawerOpen,
   currentUser,
   onOpenAccount,
+  onRequestSignOut,
   onToggleSidebar,
   variant = 'desktop',
 }) => {
@@ -197,6 +200,19 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
 
               <ChevronDown className="hidden md:block w-3.5 h-3.5 text-gio-text-muted" aria-hidden="true" />
             </button>
+
+            {currentUser && onRequestSignOut && (
+              <button
+                type="button"
+                onClick={onRequestSignOut}
+                aria-label={t.nav.signOut}
+                title={t.nav.signOut}
+                className="h-9 sm:h-10 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 hover:text-white text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer shrink-0"
+              >
+                <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">{t.nav.signOut}</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -293,6 +309,19 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
           </div>
           <ChevronDown className="w-3.5 h-3.5 text-gio-text-muted" aria-hidden="true" />
         </button>
+
+        {currentUser && onRequestSignOut && (
+          <button
+            type="button"
+            onClick={onRequestSignOut}
+            aria-label={t.nav.signOut}
+            title={t.nav.signOut}
+            className="h-10 px-3 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{t.nav.signOut}</span>
+          </button>
+        )}
       </div>
     </header>
   );

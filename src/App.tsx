@@ -2584,6 +2584,7 @@ export default function App() {
         isMobileDrawerOpen={isMobileDrawerOpen}
         currentUser={currentUser}
         onOpenAccount={handleOpenAccount}
+        onRequestSignOut={handleRequestSignOut}
         onToggleSidebar={handleToggleSidebarCollapsed}
       />
 
@@ -2642,6 +2643,7 @@ export default function App() {
             isMobileDrawerOpen={isMobileDrawerOpen}
             currentUser={currentUser}
             onOpenAccount={handleOpenAccount}
+            onRequestSignOut={handleRequestSignOut}
           />
 
           {/* Main Content Area */}
