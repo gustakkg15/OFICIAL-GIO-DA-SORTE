@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { ComputedRaffle, RaffleSettings, RaffleWorkspace, Winner } from '../types';
 import { triggerHaptic } from '../utils/haptics';
+import { generateRaffleCode } from '../utils/raffle';
 
 interface RaffleSummaryStripProps {
   activeRaffle: RaffleWorkspace;
@@ -101,7 +102,19 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
               {cleanCode && (
                 <>
                   <span aria-hidden="true" className="text-[#4B6B9E]">·</span>
-                  <span className="font-mono text-[#8DA8D6] tabular-nums">#{cleanCode}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('medium');
+                      const newCode = generateRaffleCode();
+                      onUpdateSettings({ raffleCode: newCode });
+                    }}
+                    title="Clique para gerar um novo Código Único de Consulta (Hash de Auditoria)"
+                    className="font-mono text-[#8DA8D6] hover:text-white bg-white/[0.04] hover:bg-white/[0.1] px-1.5 py-0.5 rounded border border-white/10 tabular-nums inline-flex items-center gap-1 cursor-pointer transition text-[11px]"
+                  >
+                    <span>#{cleanCode}</span>
+                    <span className="text-[9px] text-[#38BDF8] uppercase font-bold">Gerar Novo</span>
+                  </button>
                 </>
               )}
             </div>

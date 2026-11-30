@@ -236,7 +236,7 @@ function createDefaultWorkspace(
     name: name || nextSettings.raffleTitle || 'Sorteio Principal',
     accentColor,
     settings: nextSettings,
-    participants: participants ?? INITIAL_SAMPLE_PARTICIPANTS,
+    participants: participants ?? [],
     winners: winners ?? [],
     createdAt: now,
     updatedAt: now,
@@ -307,7 +307,7 @@ function loadInitialWorkspaces(): { raffles: RaffleWorkspace[]; activeRaffleId: 
         const legacySettings = normalizeWorkspaceSettings(parsed.settings);
         const legacyParticipants = Array.isArray(parsed.participants)
           ? (parsed.participants as Participant[])
-          : INITIAL_SAMPLE_PARTICIPANTS;
+          : [];
         const legacyWinners = Array.isArray(parsed.winners) ? (parsed.winners as Winner[]) : [];
         const migrated = createDefaultWorkspace(
           legacySettings,

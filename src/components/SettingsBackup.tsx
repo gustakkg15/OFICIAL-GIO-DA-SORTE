@@ -358,7 +358,7 @@ export const SettingsBackup: React.FC<SettingsBackupProps> = ({
               type="text"
               value={settings.organizerName || ''}
               onChange={(e) => onUpdateSettings({ organizerName: e.target.value })}
-              placeholder="Ex: Canal do Pedro, Gusta Games, Rifa Solidária"
+              placeholder="Ex: Principessa"
               className="w-full min-h-[44px] bg-gio-bg-deep border border-gio-border hover:border-gio-border-strong rounded-xl px-3.5 py-2.5 text-sm text-gio-text-primary placeholder:text-gio-text-muted focus:outline-none focus:border-gio-primary"
             />
           </div>

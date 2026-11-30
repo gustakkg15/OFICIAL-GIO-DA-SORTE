@@ -1897,7 +1897,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                           autoComplete="name"
                           value={displayName}
                           onChange={(e) => setDisplayName(e.target.value)}
-                          placeholder="Ex: Gusta Games"
+                          placeholder="Ex: Principessa"
                           className="w-full min-h-[44px] pl-9 pr-3 py-2.5 text-sm bg-gio-bg-deep border border-gio-border-strong rounded-xl text-gio-text-primary placeholder:text-gio-text-muted focus:outline-none focus:ring-2 focus:ring-[#7CA0FF] focus:border-transparent transition"
                         />
                         <User className="w-4 h-4 text-gio-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />

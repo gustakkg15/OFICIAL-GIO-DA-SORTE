@@ -425,7 +425,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 type="text"
                 value={settings.organizerName || ''}
                 onChange={(e) => onUpdateSettings({ organizerName: e.target.value })}
-                placeholder="Ex: Gusta Games, Canal do Sorteio"
+                placeholder="Ex: Principessa"
                 className="w-full min-h-[44px] bg-gio-bg-deep border border-gio-border hover:border-gio-border-strong rounded-xl px-3.5 py-2.5 text-sm text-gio-text-primary placeholder:text-gio-text-muted focus:outline-none focus:border-gio-primary"
               />
             </div>
@@ -446,8 +446,11 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
 
             <div>
               <label htmlFor="cfg-modal-raffle-code" className="block font-semibold text-gio-text-secondary mb-1">
-                Código Único de Consulta (para participantes)
+                Código Único de Consulta (Hash de Auditoria)
               </label>
+              <p className="text-[11px] text-gio-text-muted mb-2">
+                Identificador exclusivo deste sorteio para validação e consulta dos participantes. Caso o código atual seja comprometido ou expirado, você pode gerar um novo hash a qualquer momento.
+              </p>
               <div className="flex flex-col min-[380px]:flex-row gap-2 min-w-0">
                 <input
                   id="cfg-modal-raffle-code"
@@ -462,12 +465,12 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                   onClick={() => {
                     const newCode = generateRaffleCode();
                     onUpdateSettings({ raffleCode: newCode });
-                    notify(`Novo código gerado: #${newCode}`);
+                    notify(`Novo Código Único de Consulta (Hash de Auditoria) gerado: #${newCode}`);
                   }}
                   className="min-h-[44px] px-4 py-2 bg-[var(--gio-primary-soft)] hover:bg-gio-primary border border-[var(--gio-primary-border)] text-[#93B4FF] hover:text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-                  <span>Gerar Novo</span>
+                  <span>Gerar Novo Hash</span>
                 </button>
               </div>
             </div>

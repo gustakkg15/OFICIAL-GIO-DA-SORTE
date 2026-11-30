@@ -530,7 +530,7 @@ export const TRANSLATIONS: Record<AppLocale, TranslationDictionary> = {
       displayNameLabel: 'Nome de Exibição',
       displayNamePlaceholder: 'Seu nome ou canal',
       organizerBrandLabel: 'Assinatura nos Certificados & Telão',
-      organizerBrandPlaceholder: 'Ex: Canal da Gio',
+      organizerBrandPlaceholder: 'Ex: Principessa',
       saveProfileBtn: 'Salvar Alterações do Perfil',
       profileUpdatedSuccess: 'Perfil atualizado com sucesso!',
       profileUpdateError: 'Não foi possível atualizar o perfil agora.',
