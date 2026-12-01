@@ -54,6 +54,7 @@ import {
 } from './components/navigation';
 import { DrawSection } from './components/DrawSection';
 import { ParticipantManager } from './components/ParticipantManager';
+import { PresentationModal } from './components/PresentationModal';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { ContextualTipBanner } from './components/onboarding/ContextualTipBanner';
 import type { FirstRaffleSetupPayload } from './components/onboarding/OnboardingModal';
@@ -104,9 +105,6 @@ const SupportTab = lazy(() =>
 );
 const MultiRaffleArena = lazy(() =>
   import('./components/MultiRaffleArena').then((m) => ({ default: m.MultiRaffleArena }))
-);
-const PresentationModal = lazy(() =>
-  import('./components/PresentationModal').then((m) => ({ default: m.PresentationModal }))
 );
 const PrintSheetModal = lazy(() =>
   import('./components/PrintSheetModal').then((m) => ({ default: m.PrintSheetModal }))
@@ -3010,27 +3008,25 @@ export default function App() {
 
       {/* Fullscreen Presentation Modal (Modo Telão) */}
       {isPresentationOpen && (
-        <Suspense fallback={null}>
-          <PresentationModal
-            isOpen={isPresentationOpen}
-            onClose={() => {
-              cancelSequentialTransition();
-              setIsPresentationOpen(false);
-            }}
-            computed={computed}
-            settings={settings}
-            latestWinner={winners.length > 0 ? winners[0] : null}
-            currentDisplayNumber={displayNumber}
-            isDrawing={isDrawing}
-            sequentialContext={activeSequentialContext}
-            sequentialTransition={sequentialTransition}
-            onSkipSequentialDelay={launchNextSequentialPrize}
-            onCancelSequential={cancelSequentialTransition}
-            onDraw={handleDraw}
-            soundEnabled={soundActive}
-            onToggleSound={handleToggleSound}
-          />
-        </Suspense>
+        <PresentationModal
+          isOpen={isPresentationOpen}
+          onClose={() => {
+            cancelSequentialTransition();
+            setIsPresentationOpen(false);
+          }}
+          computed={computed}
+          settings={settings}
+          latestWinner={winners.length > 0 ? winners[0] : null}
+          currentDisplayNumber={displayNumber}
+          isDrawing={isDrawing}
+          sequentialContext={activeSequentialContext}
+          sequentialTransition={sequentialTransition}
+          onSkipSequentialDelay={launchNextSequentialPrize}
+          onCancelSequential={cancelSequentialTransition}
+          onDraw={handleDraw}
+          soundEnabled={soundActive}
+          onToggleSound={handleToggleSound}
+        />
       )}
 
       {/* Battle Royale Elimination Tournament Modal */}

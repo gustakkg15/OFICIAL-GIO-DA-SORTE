@@ -114,10 +114,11 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
             className="min-w-[44px] min-h-[44px] p-2.5 text-gio-text-secondary hover:text-white bg-[#12213D]/85 border border-white/[0.12] hover:border-[#7CA0FF]/45 active:scale-[0.95] rounded-full flex items-center justify-center gio-transition cursor-pointer gio-icon-nav"
             title="Alternar som"
           >
-            <span className="gio-icon-swap">
-              <Volume2 className="w-5 h-5 text-[#7CA0FF] gio-swap-item" aria-hidden={!soundEnabled} />
-              <VolumeX className="w-5 h-5 text-gio-text-muted gio-swap-item" aria-hidden={soundEnabled} />
-            </span>
+            {soundEnabled ? (
+              <Volume2 className="w-5 h-5 text-[#7CA0FF]" aria-hidden="true" />
+            ) : (
+              <VolumeX className="w-5 h-5 text-gio-text-muted" aria-hidden="true" />
+            )}
           </button>
           <button
             type="button"
