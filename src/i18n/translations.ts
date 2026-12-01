@@ -315,6 +315,142 @@ export interface TranslationDictionary {
     firebaseSecurityNote: string;
     localWorkspaceSummary: string;
   };
+  participantsSection: {
+    title: string;
+    subtitle: string;
+    addParticipant: string;
+    namePlaceholder: string;
+    coinsLabel: string;
+    addBtn: string;
+    importCsv: string;
+    generateTest: string;
+    clearAll: string;
+    searchPlaceholder: string;
+    totalParticipants: string;
+    totalCoins: string;
+    emptyList: string;
+  };
+  multiRaffle: {
+    title: string;
+    subtitle: string;
+    addNewRoom: string;
+    activeRoom: string;
+    participantCount: string;
+    manageRoom: string;
+    deleteRoom: string;
+  };
+  settingsModal: {
+    title: string;
+    subtitle: string;
+    identityTab: string;
+    rulesTab: string;
+    backupTab: string;
+  };
+  summaryStrip: {
+    prizeInPlay: string;
+    addPhoto: string;
+    generateNewHash: string;
+    participantsCount: string;
+    eligibleTickets: string;
+    coinsPerTicket: string;
+    winnersCount: string;
+    changePrize: string;
+    prizePhoto: string;
+    queue: string;
+    bigScreen: string;
+    obs: string;
+    rules: string;
+    ticketsProgress: string;
+  };
+  participantManager: {
+    addParticipantTitle: string;
+    testBtn: string;
+    bulkBtn: string;
+    closeList: string;
+    csvBtn: string;
+    closeCsv: string;
+    importFileBtn: string;
+    nameLabel: string;
+    coinsLabel: string;
+    addBtn: string;
+    bulkTitle: string;
+    bulkHint: string;
+    clearBtn: string;
+    processBtn: string;
+    csvTitle: string;
+    csvDesc: string;
+    downloadSampleCsv: string;
+    nameColumn: string;
+    coinsColumn: string;
+    headerCheckbox: string;
+    validBadge: string;
+    estTickets: string;
+    ignoredBadge: string;
+    replaceCheckbox: string;
+    importCountBtn: string;
+    capacityExceededAlert: string;
+    sampleDataAlert: string;
+    participantsHeader: string;
+    filterPlaceholder: string;
+    sortTicketsDesc: string;
+    sortCoinsDesc: string;
+    sortNameAsc: string;
+    sortRecent: string;
+    emptyParticipants: string;
+    alreadyWonBadge: string;
+    missingCoins: string;
+    ticketSingular: string;
+    ticketPlural: string;
+  };
+  ticketSearch: {
+    title: string;
+    subtitle: string;
+    searchPlaceholder: string;
+    searchBtn: string;
+    resultFound: string;
+    resultNotFound: string;
+    ticketNumberLabel: string;
+    ownerLabel: string;
+    roomLabel: string;
+  };
+  statsProbabilities: {
+    title: string;
+    subtitle: string;
+    totalPool: string;
+    chanceLabel: string;
+    ticketsHeader: string;
+  };
+  drawHistory: {
+    title: string;
+    subtitle: string;
+    emptyHistory: string;
+    drawnAtLabel: string;
+    certificateBtn: string;
+    victoryCardBtn: string;
+  };
+  howItWorks: {
+    title: string;
+    subtitle: string;
+    step1Title: string;
+    step1Desc: string;
+    step2Title: string;
+    step2Desc: string;
+    step3Title: string;
+    step3Desc: string;
+  };
+  supportTab: {
+    title: string;
+    subtitle: string;
+    pixTitle: string;
+    pixDesc: string;
+    copyPixKey: string;
+  };
+  cookieBanner: {
+    message: string;
+    acceptAll: string;
+    customize: string;
+    privacyPolicy: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLocale, TranslationDictionary> = {
@@ -599,6 +735,142 @@ export const TRANSLATIONS: Record<AppLocale, TranslationDictionary> = {
       firebaseSecurityNote: 'Criptografia e autenticação gerenciadas por Google Firebase',
       localWorkspaceSummary: 'Resumo da Sessão Local',
     },
+    participantsSection: {
+      title: 'Gerenciamento de Participantes',
+      subtitle: 'Adicione participantes, ajuste moedas e importe em massa por CSV.',
+      addParticipant: 'Adicionar Participante',
+      namePlaceholder: 'Nome do participante (ex.: João Silva)',
+      coinsLabel: 'Moedas',
+      addBtn: 'Adicionar',
+      importCsv: 'Importar CSV / Excel',
+      generateTest: 'Gerar Testes',
+      clearAll: 'Limpar Todos',
+      searchPlaceholder: 'Filtrar participantes...',
+      totalParticipants: 'participantes cadastrados',
+      totalCoins: 'moedas no total',
+      emptyList: 'Nenhum participante cadastrado nesta mesa.',
+    },
+    multiRaffle: {
+      title: 'Salas Simultâneas',
+      subtitle: 'Opere múltiplos sorteios em paralelo com identidades e prêmios independentes.',
+      addNewRoom: 'Novo Sorteio / Sala',
+      activeRoom: 'Sala Ativa',
+      participantCount: 'participantes',
+      manageRoom: 'Gerenciar Sala',
+      deleteRoom: 'Excluir Sala',
+    },
+    settingsModal: {
+      title: 'Configurações & Regras da Série',
+      subtitle: 'Personalize taxa de bilhetes, modo de sorteio, sons e identidade da sala.',
+      identityTab: 'Identidade & Sorteio',
+      rulesTab: 'Regras da Série',
+      backupTab: 'Backup & Restauração',
+    },
+    summaryStrip: {
+      prizeInPlay: 'Prêmio em disputa',
+      addPhoto: 'Add foto',
+      generateNewHash: 'Gerar Novo',
+      participantsCount: 'participante',
+      eligibleTickets: 'bilhetes elegíveis',
+      coinsPerTicket: 'moedas/bilhete',
+      winnersCount: 'ganhadores',
+      changePrize: 'Alterar Prêmio',
+      prizePhoto: 'Foto do Prêmio',
+      queue: 'Fila',
+      bigScreen: 'Telão',
+      obs: 'OBS',
+      rules: 'Regras',
+      ticketsProgress: 'bilhetes',
+    },
+    participantManager: {
+      addParticipantTitle: 'Adicionar Participante',
+      testBtn: 'Teste',
+      bulkBtn: 'Colar Lista',
+      closeList: 'Fechar Lista',
+      csvBtn: 'CSV',
+      closeCsv: 'Fechar CSV',
+      importFileBtn: 'Importar Arquivo',
+      nameLabel: 'Nome da pessoa',
+      coinsLabel: 'Moedas acumuladas',
+      addBtn: 'Adicionar',
+      bulkTitle: 'Colar Lista de Participantes',
+      bulkHint: 'Formato: Nome 200 (um por linha)',
+      clearBtn: 'Limpar',
+      processBtn: 'Processar e Adicionar',
+      csvTitle: 'Importar Participantes via CSV',
+      csvDesc: 'Envie um arquivo .csv com colunas de nome e moedas.',
+      downloadSampleCsv: 'Baixar modelo .CSV',
+      nameColumn: 'Coluna de Nome',
+      coinsColumn: 'Coluna de Moedas',
+      headerCheckbox: 'Primeira linha é cabeçalho',
+      validBadge: 'Válidos',
+      estTickets: 'Bilhetes Est.',
+      ignoredBadge: 'Ignoradas',
+      replaceCheckbox: 'Substituir a lista existente (apagar os atuais)',
+      importCountBtn: 'Importar Participantes',
+      capacityExceededAlert: 'Capacidade de bilhetes esgotada!',
+      sampleDataAlert: 'Lista de exemplo demonstrativa carregada',
+      participantsHeader: 'Participantes',
+      filterPlaceholder: 'Filtrar nome...',
+      sortTicketsDesc: 'Mais bilhetes',
+      sortCoinsDesc: 'Mais moedas',
+      sortNameAsc: 'Nome (A-Z)',
+      sortRecent: 'Adicionados recente',
+      emptyParticipants: 'Nenhum participante cadastrado ainda.',
+      alreadyWonBadge: 'Já Ganhou',
+      missingCoins: 'Faltam',
+      ticketSingular: 'bilhete',
+      ticketPlural: 'bilhetes',
+    },
+    ticketSearch: {
+      title: 'Busca Rápida de Bilhetes',
+      subtitle: 'Consulte a qual participante pertence qualquer número de bilhete.',
+      searchPlaceholder: 'Digite o número do bilhete (ex.: 42)...',
+      searchBtn: 'Buscar Bilhete',
+      resultFound: 'Bilhete Encontrado',
+      resultNotFound: 'Nenhum bilhete encontrado para este número.',
+      ticketNumberLabel: 'Número do Bilhete',
+      ownerLabel: 'Participante Proprietário',
+      roomLabel: 'Mesa / Sala',
+    },
+    statsProbabilities: {
+      title: 'Probabilidades & Estatísticas da Mesa',
+      subtitle: 'Análise matemática da distribuição de bilhetes e chances de vitória.',
+      totalPool: 'Total de Bilhetes em Disputa',
+      chanceLabel: 'Chance de vitória',
+      ticketsHeader: 'Bilhetes Atribuídos',
+    },
+    drawHistory: {
+      title: 'Resultados & Histórico de Sorteios',
+      subtitle: 'Registro oficial auditável de todos os ganhadores contemplados.',
+      emptyHistory: 'Nenhum ganhador registrado nesta sessão ainda.',
+      drawnAtLabel: 'Sorteado em',
+      certificateBtn: 'Certificado PDF',
+      victoryCardBtn: 'Card de Vitória',
+    },
+    howItWorks: {
+      title: 'Como Funciona o GIO DA SORTE',
+      subtitle: 'Guia rápido para realizar sorteios justos, transparentes e emocionantes.',
+      step1Title: '1. Cadastre Participantes',
+      step1Desc: 'Adicione participantes e defina suas moedas acumuladas ou importe uma planilha CSV.',
+      step2Title: '2. Configure a Série',
+      step2Desc: 'Ajuste a taxa de conversão de moedas por bilhete e escolha o modo de animação (Globo ou Roleta).',
+      step3Title: '3. Realize o Sorteio',
+      step3Desc: 'Gire o globo criptográfico ao vivo, emita certificados PDF e celebre com os ganhadores!',
+    },
+    supportTab: {
+      title: 'Central de Apoio & Doação',
+      subtitle: 'Apoie o desenvolvimento contínuo da plataforma GIO DA SORTE.',
+      pixTitle: 'Contribuição via Pix',
+      pixDesc: 'Utilize a chave Pix abaixo para apoiar o projeto com qualquer valor.',
+      copyPixKey: 'Copiar Chave Pix',
+    },
+    cookieBanner: {
+      message: 'Utilizamos cookies essenciais para garantir o funcionamento seguro da plataforma e preferência de idioma. Consulte nossa',
+      acceptAll: 'Aceitar e Continuar',
+      customize: 'Preferências',
+      privacyPolicy: 'Política de Privacidade',
+    },
   },
   'en-US': {
     common: {
@@ -880,6 +1152,142 @@ export const TRANSLATIONS: Record<AppLocale, TranslationDictionary> = {
       continueWithGoogle: 'Continue with Google',
       firebaseSecurityNote: 'Password encryption and authentication managed by Google Firebase',
       localWorkspaceSummary: 'Local Session Summary',
+    },
+    participantsSection: {
+      title: 'Participant Management',
+      subtitle: 'Add participants, adjust coins, and bulk import via CSV.',
+      addParticipant: 'Add Participant',
+      namePlaceholder: 'Participant name (e.g. John Doe)',
+      coinsLabel: 'Coins',
+      addBtn: 'Add',
+      importCsv: 'Import CSV / Excel',
+      generateTest: 'Test Data',
+      clearAll: 'Clear All',
+      searchPlaceholder: 'Filter participants...',
+      totalParticipants: 'registered participants',
+      totalCoins: 'total coins',
+      emptyList: 'No participants registered in this room yet.',
+    },
+    multiRaffle: {
+      title: 'Simultaneous Rooms',
+      subtitle: 'Run multiple giveaways in parallel with independent identities and prizes.',
+      addNewRoom: 'New Raffle Room',
+      activeRoom: 'Active Room',
+      participantCount: 'participants',
+      manageRoom: 'Manage Room',
+      deleteRoom: 'Delete Room',
+    },
+    settingsModal: {
+      title: 'Settings & Series Rules',
+      subtitle: 'Customize ticket rate, draw mode, sound effects, and room identity.',
+      identityTab: 'Identity & Raffle',
+      rulesTab: 'Series Rules',
+      backupTab: 'Backup & Restore',
+    },
+    summaryStrip: {
+      prizeInPlay: 'Active Prize',
+      addPhoto: 'Add photo',
+      generateNewHash: 'Generate New',
+      participantsCount: 'participant',
+      eligibleTickets: 'eligible tickets',
+      coinsPerTicket: 'coins/ticket',
+      winnersCount: 'winners',
+      changePrize: 'Change Prize',
+      prizePhoto: 'Prize Photo',
+      queue: 'Queue',
+      bigScreen: 'Big Screen',
+      obs: 'OBS',
+      rules: 'Rules',
+      ticketsProgress: 'tickets',
+    },
+    participantManager: {
+      addParticipantTitle: 'Add Participant',
+      testBtn: 'Test',
+      bulkBtn: 'Paste List',
+      closeList: 'Close List',
+      csvBtn: 'CSV',
+      closeCsv: 'Close CSV',
+      importFileBtn: 'Import File',
+      nameLabel: 'Participant Name',
+      coinsLabel: 'Accumulated Coins',
+      addBtn: 'Add',
+      bulkTitle: 'Paste Participant List',
+      bulkHint: 'Format: Name 200 (one per line)',
+      clearBtn: 'Clear',
+      processBtn: 'Process & Add',
+      csvTitle: 'Import Participants via CSV',
+      csvDesc: 'Upload a .csv file with name and coins columns.',
+      downloadSampleCsv: 'Download .CSV Sample',
+      nameColumn: 'Name Column',
+      coinsColumn: 'Coins Column',
+      headerCheckbox: 'First row is header',
+      validBadge: 'Valid',
+      estTickets: 'Est. Tickets',
+      ignoredBadge: 'Ignored',
+      replaceCheckbox: 'Replace existing list (clear current)',
+      importCountBtn: 'Import Participants',
+      capacityExceededAlert: 'Ticket capacity exceeded!',
+      sampleDataAlert: 'Demo sample list loaded',
+      participantsHeader: 'Participants',
+      filterPlaceholder: 'Filter name...',
+      sortTicketsDesc: 'Most tickets',
+      sortCoinsDesc: 'Most coins',
+      sortNameAsc: 'Name (A-Z)',
+      sortRecent: 'Recently added',
+      emptyParticipants: 'No participants registered in this room yet.',
+      alreadyWonBadge: 'Already Won',
+      missingCoins: 'Need',
+      ticketSingular: 'ticket',
+      ticketPlural: 'tickets',
+    },
+    ticketSearch: {
+      title: 'Quick Ticket Lookup',
+      subtitle: 'Look up which participant holds any ticket number.',
+      searchPlaceholder: 'Enter ticket number (e.g. 42)...',
+      searchBtn: 'Search Ticket',
+      resultFound: 'Ticket Found',
+      resultNotFound: 'No ticket found for this number.',
+      ticketNumberLabel: 'Ticket Number',
+      ownerLabel: 'Owning Participant',
+      roomLabel: 'Room',
+    },
+    statsProbabilities: {
+      title: 'Table Odds & Analytics',
+      subtitle: 'Mathematical breakdown of ticket distribution and win probabilities.',
+      totalPool: 'Total Tickets in Play',
+      chanceLabel: 'Win probability',
+      ticketsHeader: 'Assigned Tickets',
+    },
+    drawHistory: {
+      title: 'Results & Draw History',
+      subtitle: 'Official auditable record of all awarded winners.',
+      emptyHistory: 'No winners recorded in this session yet.',
+      drawnAtLabel: 'Drawn at',
+      certificateBtn: 'PDF Certificate',
+      victoryCardBtn: 'Victory Card',
+    },
+    howItWorks: {
+      title: 'How GIO DA SORTE Works',
+      subtitle: 'Quick guide to running fair, transparent, and exciting giveaways.',
+      step1Title: '1. Register Participants',
+      step1Desc: 'Add participants and set their accumulated coins or import a CSV spreadsheet.',
+      step2Title: '2. Configure Series',
+      step2Desc: 'Adjust the coin-to-ticket conversion rate and choose the animation mode (Drum or Wheel).',
+      step3Title: '3. Host the Draw',
+      step3Desc: 'Spin the cryptographic drum live, export PDF certificates, and celebrate with winners!',
+    },
+    supportTab: {
+      title: 'Support & Donation Center',
+      subtitle: 'Support the ongoing development of the GIO DA SORTE platform.',
+      pixTitle: 'Pix Contribution',
+      pixDesc: 'Use the Pix key below to support the project with any amount.',
+      copyPixKey: 'Copy Pix Key',
+    },
+    cookieBanner: {
+      message: 'We use essential cookies to ensure secure platform operation and language preferences. See our',
+      acceptAll: 'Accept & Continue',
+      customize: 'Preferences',
+      privacyPolicy: 'Privacy Policy',
     },
   },
   'es-ES': {
@@ -1163,5 +1571,143 @@ export const TRANSLATIONS: Record<AppLocale, TranslationDictionary> = {
       firebaseSecurityNote: 'Cifrado y autenticación gestionados por Google Firebase',
       localWorkspaceSummary: 'Resumen de la Sesión Local',
     },
+    participantsSection: {
+      title: 'Gestión de Participantes',
+      subtitle: 'Añade participantes, ajusta monedas y realiza importaciones masivas por CSV.',
+      addParticipant: 'Añadir Participante',
+      namePlaceholder: 'Nombre del participante (ej.: Juan Pérez)',
+      coinsLabel: 'Monedas',
+      addBtn: 'Añadir',
+      importCsv: 'Importar CSV / Excel',
+      generateTest: 'Datos de Prueba',
+      clearAll: 'Limpiar Todo',
+      searchPlaceholder: 'Filtrar participantes...',
+      totalParticipants: 'participantes registrados',
+      totalCoins: 'monedas en total',
+      emptyList: 'Ningún participante registrado en esta mesa todavía.',
+    },
+    multiRaffle: {
+      title: 'Salas Simultáneas',
+      subtitle: 'Ejecuta múltiples sorteos en paralelo con identidades y premios independientes.',
+      addNewRoom: 'Nueva Sala de Sorteo',
+      activeRoom: 'Sala Activa',
+      participantCount: 'participantes',
+      manageRoom: 'Gestionar Sala',
+      deleteRoom: 'Eliminar Sala',
+    },
+    settingsModal: {
+      title: 'Configuración y Reglas de la Serie',
+      subtitle: 'Personaliza la tasa de boletos, modo de sorteo, efectos de sonido e identidad.',
+      identityTab: 'Identidad y Sorteo',
+      rulesTab: 'Reglas de la Serie',
+      backupTab: 'Respaldo y Restauración',
+    },
+    summaryStrip: {
+      prizeInPlay: 'Premio en juego',
+      addPhoto: 'Añadir foto',
+      generateNewHash: 'Generar Nuevo',
+      participantsCount: 'participante',
+      eligibleTickets: 'boletos elegibles',
+      coinsPerTicket: 'monedas/boleto',
+      winnersCount: 'ganadores',
+      changePrize: 'Cambiar Premio',
+      prizePhoto: 'Foto del Premio',
+      queue: 'Cola',
+      bigScreen: 'Pantalla',
+      obs: 'OBS',
+      rules: 'Reglas',
+      ticketsProgress: 'boletos',
+    },
+    participantManager: {
+      addParticipantTitle: 'Añadir Participante',
+      testBtn: 'Prueba',
+      bulkBtn: 'Pegar Lista',
+      closeList: 'Cerrar Lista',
+      csvBtn: 'CSV',
+      closeCsv: 'Cerrar CSV',
+      importFileBtn: 'Importar Archivo',
+      nameLabel: 'Nombre de la persona',
+      coinsLabel: 'Monedas acumuladas',
+      addBtn: 'Añadir',
+      bulkTitle: 'Pegar Lista de Participantes',
+      bulkHint: 'Formato: Nombre 200 (uno por línea)',
+      clearBtn: 'Limpiar',
+      processBtn: 'Procesar y Añadir',
+      csvTitle: 'Importar Participantes vía CSV',
+      csvDesc: 'Sube un archivo .csv con columnas de nombre y monedas.',
+      downloadSampleCsv: 'Descargar modelo .CSV',
+      nameColumn: 'Columna de Nombre',
+      coinsColumn: 'Columna de Monedas',
+      headerCheckbox: 'La primera fila es encabezado',
+      validBadge: 'Válidos',
+      estTickets: 'Boletos Est.',
+      ignoredBadge: 'Ignorados',
+      replaceCheckbox: 'Reemplazar lista existente (borrar actuales)',
+      importCountBtn: 'Importar Participantes',
+      capacityExceededAlert: '¡Capacidad de boletos agotada!',
+      sampleDataAlert: 'Lista de ejemplo de demostración cargada',
+      participantsHeader: 'Participantes',
+      filterPlaceholder: 'Filtrar nombre...',
+      sortTicketsDesc: 'Más boletos',
+      sortCoinsDesc: 'Más monedas',
+      sortNameAsc: 'Nombre (A-Z)',
+      sortRecent: 'Añadidos recientemente',
+      emptyParticipants: 'Ningún participante registrado en esta mesa todavía.',
+      alreadyWonBadge: 'Ya Ganó',
+      missingCoins: 'Faltan',
+      ticketSingular: 'boleto',
+      ticketPlural: 'boletos',
+    },
+    ticketSearch: {
+      title: 'Búsqueda Rápida de Boletos',
+      subtitle: 'Consulte a qué participante pertenece cualquier número de boleto.',
+      searchPlaceholder: 'Ingrese número de boleto (ej.: 42)...',
+      searchBtn: 'Buscar Boleto',
+      resultFound: 'Boleto Encontrado',
+      resultNotFound: 'Ningún boleto encontrado para este número.',
+      ticketNumberLabel: 'Número de Boleto',
+      ownerLabel: 'Participante Propietario',
+      roomLabel: 'Mesa / Sala',
+    },
+    statsProbabilities: {
+      title: 'Probabilidades y Analítica de la Mesa',
+      subtitle: 'Desglose matemático de la distribución de boletos y probabilidades de victoria.',
+      totalPool: 'Total de Boletos en Juego',
+      chanceLabel: 'Probabilidad de victoria',
+      ticketsHeader: 'Boletos Asignados',
+    },
+    drawHistory: {
+      title: 'Resultados e Historial de Sorteos',
+      subtitle: 'Registro oficial auditable de todos los ganadores premiados.',
+      emptyHistory: 'Ningún ganador registrado en esta sesión todavía.',
+      drawnAtLabel: 'Sorteado el',
+      certificateBtn: 'Certificado PDF',
+      victoryCardBtn: 'Tarjeta de Victoria',
+    },
+    howItWorks: {
+      title: 'Cómo Funciona GIO DA SORTE',
+      subtitle: 'Guía rápida para realizar sorteos justos, transparentes y emocionantes.',
+      step1Title: '1. Registra Participantes',
+      step1Desc: 'Agrega participantes y define sus monedas acumuladas o importa una hoja de cálculo CSV.',
+      step2Title: '2. Configura la Serie',
+      step2Desc: 'Ajusta la tasa de conversión de monedas por boleto y elige el modo de animación (Globo o Ruleta).',
+      step3Title: '3. Realiza el Sorteo',
+      step3Desc: '¡Gira el globo criptográfico en vivo, emite certificados PDF y celebra con los ganadores!',
+    },
+    supportTab: {
+      title: 'Centro de Apoyo y Donación',
+      subtitle: 'Apoya el desarrollo continuo de la plataforma GIO DA SORTE.',
+      pixTitle: 'Contribución vía Pix',
+      pixDesc: 'Utiliza la clave Pix abajo para apoyar el proyecto con cualquier monto.',
+      copyPixKey: 'Copiar Clave Pix',
+    },
+    cookieBanner: {
+      message: 'Utilizamos cookies esenciales para garantizar el funcionamiento seguro da plataforma y preferencias de idioma. Consulta nuestra',
+      acceptAll: 'Aceptar y Continuar',
+      customize: 'Preferencias',
+      privacyPolicy: 'Política de Privacidad',
+    },
   },
 };
+
+

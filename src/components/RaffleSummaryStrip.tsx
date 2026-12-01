@@ -12,6 +12,7 @@ import {
 import type { ComputedRaffle, RaffleSettings, RaffleWorkspace, Winner } from '../types';
 import { triggerHaptic } from '../utils/haptics';
 import { generateRaffleCode } from '../utils/raffle';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface RaffleSummaryStripProps {
   activeRaffle: RaffleWorkspace;
@@ -40,6 +41,8 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
   onOpenSettings,
   onOpenHistory,
 }) => {
+  const { t, formatNumber } = useLanguage();
+  const sum = t.summaryStrip;
   const used = computed.usedCount;
   const totalCap = Math.max(1, settings.total || 1000);
   const progressPct = Math.min(100, Math.round((used / totalCap) * 100));
@@ -55,7 +58,7 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
 
   return (
     <section
-      aria-label="Prêmio em disputa"
+      aria-label={sum.prizeInPlay}
       className="gio-glass-panel-blue rounded-[22px] p-4 sm:p-5 space-y-4 relative overflow-hidden"
     >
       {/* Top Primary Row: Prize in Dispute Hero + Direct Controls */}
@@ -68,14 +71,14 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
               triggerHaptic('light');
               onOpenPrizeConfig();
             }}
-            aria-label={`Configurar foto e nome do prêmio (${currentPrizeValue || 'Prêmio Oficial'})`}
-            title="Alterar imagem e detalhes do prêmio"
+            aria-label={`${sum.prizePhoto} (${currentPrizeValue || sum.prizeInPlay})`}
+            title={sum.changePrize}
             className="group relative w-16 h-16 sm:w-20 sm:h-20 rounded-[18px] bg-[#061026] border border-[#5CA4FF]/45 hover:border-[#7CA0FF] flex items-center justify-center overflow-hidden shrink-0 shadow-[0_0_24px_rgba(8,102,245,0.22)] gio-transition cursor-pointer"
           >
             {settings.prizeImage && !prizeImgFailed ? (
               <img
                 src={settings.prizeImage}
-                alt={currentPrizeValue || 'Prêmio em disputa'}
+                alt={currentPrizeValue || sum.prizeInPlay}
                 referrerPolicy="no-referrer"
                 onError={() => setPrizeImgFailed(true)}
                 className="w-full h-full object-cover group-hover:scale-105 gio-transition"
@@ -83,7 +86,7 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
             ) : (
               <div className="flex flex-col items-center justify-center gap-1 text-[#FCD34D]">
                 <Gift className="w-7 h-7 sm:w-8 sm:h-8" aria-hidden="true" />
-                <span className="text-[9.5px] font-semibold text-[#9FB3D1]">Add foto</span>
+                <span className="text-[9.5px] font-semibold text-[#9FB3D1]">{sum.addPhoto}</span>
               </div>
             )}
             <div className="absolute inset-0 bg-[#061026]/65 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 flex items-center justify-center gio-transition">
@@ -94,7 +97,7 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
           <div className="min-w-0 flex-1 space-y-1.5">
             {/* Clean Unboxed Kicker: Primary Label + Secondary Room Metadata */}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-              <span className="font-bold text-[#35D07F]">Prêmio em disputa</span>
+              <span className="font-bold text-[#35D07F]">{sum.prizeInPlay}</span>
               <span aria-hidden="true" className="text-[#4B6B9E]">·</span>
               <span className="text-[#B7CAE8] font-medium truncate max-w-[200px]">
                 {activeRaffle.name || 'Sorteio Principal'}
@@ -113,7 +116,7 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
                     className="font-mono text-[#8DA8D6] hover:text-white bg-white/[0.04] hover:bg-white/[0.1] px-1.5 py-0.5 rounded border border-white/10 tabular-nums inline-flex items-center gap-1 cursor-pointer transition text-[11px]"
                   >
                     <span>#{cleanCode}</span>
-                    <span className="text-[9px] text-[#38BDF8] uppercase font-bold">Gerar Novo</span>
+                    <span className="text-[9px] text-[#38BDF8] uppercase font-bold">{sum.generateNewHash}</span>
                   </button>
                 </>
               )}
@@ -122,7 +125,7 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
             {/* Prominent Inline-Editable Prize Title (Primary Heading) */}
             <div className="flex items-center gap-2 min-w-0">
               <label htmlFor="main-prize-dispute-input" className="sr-only">
-                Nome do prêmio em disputa
+                {sum.prizeInPlay}
               </label>
               <input
                 id="main-prize-dispute-input"
@@ -147,23 +150,23 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9FB3D1] tabular-nums">
               <span>
                 <strong className="text-white font-semibold">
-                  {activeRaffle.participants.length.toLocaleString('pt-BR')}
+                  {formatNumber(activeRaffle.participants.length)}
                 </strong>{' '}
-                {activeRaffle.participants.length === 1 ? 'participante' : 'participantes'}
+                {activeRaffle.participants.length === 1 ? sum.participantsCount : `${sum.participantsCount}s`}
               </span>
               <span aria-hidden="true" className="text-[#4B6B9E]">·</span>
               <span>
                 <strong className="text-[#35D07F] font-semibold">
-                  {computed.eligibleTickets.length.toLocaleString('pt-BR')}
+                  {formatNumber(computed.eligibleTickets.length)}
                 </strong>{' '}
-                bilhetes elegíveis
+                {sum.eligibleTickets}
               </span>
               <span aria-hidden="true" className="text-[#4B6B9E]">·</span>
               <span>
                 <strong className="text-[#93C5FD] font-semibold">
-                  {settings.rate.toLocaleString('pt-BR')}
+                  {formatNumber(settings.rate)}
                 </strong>{' '}
-                moedas/bilhete
+                {sum.coinsPerTicket}
               </span>
               <span aria-hidden="true" className="text-[#4B6B9E]">·</span>
               {winners.length > 0 ? (
@@ -172,11 +175,10 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
                   onClick={onOpenHistory}
                   className="text-[#FCD34D] hover:text-white font-semibold underline underline-offset-2 gio-transition cursor-pointer"
                 >
-                  {winners.length.toLocaleString('pt-BR')}{' '}
-                  {winners.length === 1 ? 'ganhador' : 'ganhadores'}
+                  {formatNumber(winners.length)} {sum.winnersCount}
                 </button>
               ) : (
-                <span>0 ganhadores</span>
+                <span>0 {sum.winnersCount}</span>
               )}
             </div>
           </div>
@@ -193,7 +195,7 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
             className="min-h-[40px] px-3.5 rounded-[var(--gio-radius-sm)] bg-[#0866F5]/25 hover:bg-[#0866F5]/45 border border-[#5CA4FF]/50 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap gio-transition cursor-pointer active:scale-[0.97]"
           >
             <Camera className="w-3.5 h-3.5 text-[#93C5FD] shrink-0" aria-hidden="true" />
-            <span>{settings.prizeImage ? 'Alterar Prêmio' : 'Foto do Prêmio'}</span>
+            <span>{settings.prizeImage ? sum.changePrize : sum.prizePhoto}</span>
           </button>
 
           <button
@@ -214,7 +216,7 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
               <Award className="w-3.5 h-3.5 text-[#FCD34D] shrink-0" aria-hidden="true" />
             )}
             <span>
-              Fila{prizeQueueCount > 0 ? ` (${prizeQueueCount})` : ''}
+              {sum.queue}{prizeQueueCount > 0 ? ` (${prizeQueueCount})` : ''}
             </span>
           </button>
 
@@ -227,7 +229,7 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
             className="min-h-[40px] px-3 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep/80 hover:bg-gio-surface-elevated border border-gio-border hover:border-gio-border-strong text-[#D6E4FA] hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap gio-transition cursor-pointer active:scale-[0.97]"
           >
             <Tv className="w-3.5 h-3.5 text-[#7CA0FF] shrink-0" aria-hidden="true" />
-            <span>Telão</span>
+            <span>{sum.bigScreen}</span>
           </button>
 
           <button
@@ -239,7 +241,7 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
             className="min-h-[40px] px-3 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep/80 hover:bg-gio-surface-elevated border border-gio-border hover:border-gio-border-strong text-[#D6E4FA] hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap gio-transition cursor-pointer active:scale-[0.97]"
           >
             <Video className="w-3.5 h-3.5 text-[#35D07F] shrink-0" aria-hidden="true" />
-            <span>OBS</span>
+            <span>{sum.obs}</span>
           </button>
 
           <button
@@ -251,7 +253,7 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
             className="min-h-[40px] px-3 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep/80 hover:bg-gio-surface-elevated border border-gio-border hover:border-gio-border-strong text-[#D6E4FA] hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap gio-transition cursor-pointer active:scale-[0.97]"
           >
             <Settings className="w-3.5 h-3.5 text-[#9FB3D1] shrink-0" aria-hidden="true" />
-            <span>Regras</span>
+            <span>{sum.rules}</span>
           </button>
         </div>
       </div>
@@ -265,7 +267,7 @@ export const RaffleSummaryStrip: React.FC<RaffleSummaryStripProps> = React.memo(
           />
         </div>
         <span className="text-[11px] font-mono text-[#8DA8D6] tabular-nums whitespace-nowrap shrink-0">
-          {used.toLocaleString('pt-BR')} / {totalCap.toLocaleString('pt-BR')} bilhetes ({progressPct}%)
+          {formatNumber(used)} / {formatNumber(totalCap)} {sum.ticketsProgress} ({progressPct}%)
         </span>
       </div>
     </section>

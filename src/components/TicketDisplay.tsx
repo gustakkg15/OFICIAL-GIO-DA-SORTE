@@ -73,26 +73,18 @@ export const TicketDisplay: React.FC<TicketDisplayProps> = React.memo(({
         {/* Classic Subtle Gold Confetti Accents */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-9 left-6 w-4 h-2 -rotate-30 rounded-xs bg-gradient-to-r from-[#F5B942] to-[#FCD34D] opacity-85"
+          className="pointer-events-none absolute top-28 left-6 w-4 h-2 -rotate-30 rounded-xs bg-gradient-to-r from-[#F5B942] to-[#FCD34D] opacity-85"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-7 right-8 w-3.5 h-2 rotate-25 rounded-xs bg-gradient-to-r from-[#FCD34D] to-[#F5B942] opacity-85"
+          className="pointer-events-none absolute top-32 right-8 w-3.5 h-2 rotate-25 rounded-xs bg-gradient-to-r from-[#FCD34D] to-[#F5B942] opacity-85"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-16 right-14 w-2.5 h-1.5 -rotate-12 rounded-xs bg-[#F5B942] opacity-70"
+          className="pointer-events-none absolute top-40 right-14 w-2.5 h-1.5 -rotate-12 rounded-xs bg-[#F5B942] opacity-70"
         />
 
-        {/* Classic Bottom Radial Blue Spotlight Ring */}
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute -bottom-10 left-1/2 -translate-x-1/2 w-[84%] h-20 rounded-full border-2 ${
-            showWinner
-              ? 'border-[#35D07F]/45 shadow-[0_0_28px_rgba(32,201,151,0.4)]'
-              : 'border-[#00D2FF]/50 shadow-[0_0_28px_rgba(0,210,255,0.45)]'
-          }`}
-        />
+
 
         {/* Top Official Series Header */}
         <div className="relative z-10 flex items-center justify-between gap-2 min-w-0 text-[11px] font-semibold text-[#9FB3D1] border-b border-white/[0.08] pb-2.5">
