@@ -35,6 +35,7 @@ import {
 } from '../utils/publicRaffle';
 import { RaffleFinderModal } from './RaffleFinderModal';
 import { RaffleQrCodeModal } from './RaffleQrCodeModal';
+import { TabSkeleton } from './ui/motion';
 
 interface TicketSearchProps {
   computed: ComputedRaffle;
@@ -570,6 +571,8 @@ export const TicketSearch: React.FC<TicketSearchProps> = ({
               className="min-w-[42px] min-h-[42px] flex items-center justify-center p-2 bg-gio-surface-elevated hover:bg-gio-surface-interactive border border-gio-border text-gio-text-secondary hover:text-gio-text-primary rounded-xl text-xs transition cursor-pointer"
             >
               <RefreshCw
+                data-functional-spinner="true"
+                aria-hidden="true"
                 className={`w-4 h-4 ${isSyncingLive || isPublishing ? 'animate-spin text-[#7CA0FF]' : ''}`}
               />
             </button>
@@ -626,7 +629,7 @@ export const TicketSearch: React.FC<TicketSearchProps> = ({
                 className="min-h-[40px] px-3 py-1.5 bg-[var(--gio-primary-soft)] hover:bg-gio-primary border border-[var(--gio-primary-border)] text-[#93B4FF] hover:text-white rounded-xl font-semibold flex items-center gap-1.5 gio-transition active:scale-[0.97] cursor-pointer"
               >
                 {isPublishing ? (
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <RefreshCw data-functional-spinner="true" aria-hidden="true" className="w-3.5 h-3.5 animate-spin" />
                 ) : (
                   <Sparkles className="w-3.5 h-3.5" />
                 )}
@@ -713,7 +716,7 @@ export const TicketSearch: React.FC<TicketSearchProps> = ({
             </div>
           ) : isViewingExternalRaffle && vipRemoteLoading ? (
             <div className="p-4 bg-gio-bg-deep rounded-2xl border border-gio-border text-xs text-gio-text-secondary flex items-center gap-2">
-              <RefreshCw className="w-4 h-4 animate-spin text-[#7CA0FF]" />
+              <RefreshCw data-functional-spinner="true" aria-hidden="true" className="w-4 h-4 animate-spin text-[#7CA0FF]" />
               <span>Consultando seus bilhetes com segurança...</span>
             </div>
           ) : isViewingExternalRaffle && vipRemoteError ? (
@@ -971,10 +974,11 @@ export const TicketSearch: React.FC<TicketSearchProps> = ({
                 Digite pelo menos 2 caracteres para busca exata ou 4 caracteres para busca parcial automática.
               </div>
             ) : remoteLookupLoading ? (
-              <div className="bg-gio-surface border border-gio-border rounded-3xl p-8 text-center space-y-2">
-                <RefreshCw className="w-6 h-6 text-[#7CA0FF] animate-spin mx-auto" />
-                <p className="text-xs text-gio-text-secondary">Consultando bilhetes no servidor...</p>
-              </div>
+              <TabSkeleton
+                variant="search"
+                delayMs={120}
+                label="Consultando bilhetes no servidor..."
+              />
             ) : remoteLookupError ? (
               <div className="bg-rose-500/10 border border-rose-500/35 rounded-3xl p-6 text-center space-y-2">
                 <AlertCircle className="w-6 h-6 text-rose-400 mx-auto" />
@@ -1240,10 +1244,11 @@ export const TicketSearch: React.FC<TicketSearchProps> = ({
                 </p>
               </div>
             ) : remoteLookupLoading ? (
-              <div className="bg-gio-surface border border-gio-border rounded-3xl p-8 text-center space-y-2">
-                <RefreshCw className="w-6 h-6 text-[#7CA0FF] animate-spin mx-auto" />
-                <p className="text-xs text-gio-text-secondary">Consultando número no servidor...</p>
-              </div>
+              <TabSkeleton
+                variant="search"
+                delayMs={120}
+                label="Consultando número no servidor..."
+              />
             ) : remoteLookupError ? (
               <div className="bg-rose-500/10 border border-rose-500/35 rounded-3xl p-6 text-center space-y-2">
                 <AlertCircle className="w-6 h-6 text-rose-400 mx-auto" />

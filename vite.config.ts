@@ -65,6 +65,7 @@ export default defineConfig(({ command }) => {
         includeAssets: [
           'favicon.ico',
           'apple-touch-icon.png',
+          'og-image.jpg',
           'assets/aistudio/Logo__G__neon_com_trevo_verde_a2633fdd.png',
         ],
         manifest: {
@@ -102,7 +103,13 @@ export default defineConfig(({ command }) => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/api/, /googleapis\.com/],
+          navigateFallbackDenylist: [
+            /^\/api/,
+            /^\/robots\.txt$/,
+            /^\/sitemap\.xml$/,
+            /^\/llms\.txt$/,
+            /googleapis\.com/,
+          ],
         },
         devOptions: {
           enabled: false,

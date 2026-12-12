@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Settings,
   Shuffle,
@@ -21,7 +21,11 @@ import {
 import { exportToCsv, generateRaffleCode, secureRandomInt } from '../utils/raffle';
 import { MAX_IMPORT_FILE_BYTES, sanitizeBackupPayload, validateTextUploadContent } from '../utils/security';
 import { WINNER_SOUND_OPTIONS, playWinnerSound, setWinnerSound } from '../utils/audio';
+import { useLanguage } from '../i18n/LanguageContext';
+import { useGuardedAction } from '../utils/clipboardFeedback';
+import { getStage3Feedback } from '../utils/feedbackI18n';
 import { Modal } from './ui';
+import { CollapsibleSection, IconSwap, useToast } from './ui/motion';
 
 interface SettingsBackupModalProps {
   isOpen: boolean;
@@ -48,62 +52,104 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
   onResetToSample,
   onResetCoinsOnly,
 }) => {
+  const { locale } = useLanguage();
+  const fb = getStage3Feedback(locale);
+  const toast = useToast();
+  const { runGuarded, isBusy } = useGuardedAction(350);
+
   const [feedback, setFeedback] = useState<string | null>(null);
   const [backupJsonText, setBackupJsonText] = useState('');
   const [isJsonDrawerOpen, setIsJsonDrawerOpen] = useState(false);
   const [activeSubTab, setActiveSubTab] = useState<'rules' | 'identity' | 'backup'>('rules');
+  const [doneAction, setDoneAction] = useState<'backup' | 'csv' | null>(null);
   const restoreFileRef = useRef<HTMLInputElement>(null);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  const notify = (msg: string) => {
-    setFeedback(msg);
-    setTimeout(() => setFeedback(null), 3500);
-  };
-
-  const handleDownloadBackup = () => {
-    const backupData = {
-      app: 'GIO DA SORTE',
-      version: 2,
-      savedAt: new Date().toISOString(),
-      settings,
-      participants,
-      winners,
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((id) => clearTimeout(id));
     };
+  }, []);
 
-    const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `gio-da-sorte-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    notify('Backup do GIO DA SORTE baixado com sucesso!');
+  const notify = (msg: string, tone: 'success' | 'error' = 'success') => {
+    setFeedback(msg);
+    if (tone === 'error') {
+      toast.error(msg);
+    } else {
+      toast.success(msg);
+    }
+    const timer = setTimeout(() => setFeedback(null), 3500);
+    timersRef.current.push(timer);
   };
 
-  const handleDownloadCsv = () => {
-    const csvContent = exportToCsv(computed.allocations, settings);
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `gio-da-sorte-participantes-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    notify('Planilha CSV gerada e baixada com sucesso!');
+  const flashDone = (kind: 'backup' | 'csv') => {
+    setDoneAction(kind);
+    const timer = setTimeout(() => {
+      setDoneAction((prev) => (prev === kind ? null : prev));
+    }, 1800);
+    timersRef.current.push(timer);
+  };
+
+  const handleDownloadBackup = async () => {
+    await runGuarded('download-backup-json', () => {
+      try {
+        const backupData = {
+          app: 'GIO DA SORTE',
+          version: 2,
+          savedAt: new Date().toISOString(),
+          settings,
+          participants,
+          winners,
+        };
+
+        const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `gio-da-sorte-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        flashDone('backup');
+        notify(fb.backupExportSuccess);
+      } catch {
+        notify(fb.exportError, 'error');
+      }
+    });
+  };
+
+  const handleDownloadCsv = async () => {
+    await runGuarded('download-settings-csv', () => {
+      try {
+        const csvContent = exportToCsv(computed.allocations, settings);
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `gio-da-sorte-participantes-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        flashDone('csv');
+        notify(fb.csvExportSuccess);
+      } catch {
+        notify(fb.exportError, 'error');
+      }
+    });
   };
 
   const handleRestoreJson = (text: string) => {
     const result = sanitizeBackupPayload(text, settings);
     if (!result.ok) {
-      notify(result.error);
+      notify(result.error, 'error');
       return;
     }
 
     onRestoreState(result.data);
-    notify(`Backup restaurado com segurança: ${result.data.participants.length} participantes carregados.`);
+    notify(fb.backupRestoreSuccess(result.data.participants.length));
     setIsJsonDrawerOpen(false);
     setBackupJsonText('');
   };
@@ -112,7 +158,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > MAX_IMPORT_FILE_BYTES) {
-      notify('O arquivo de backup excede o limite seguro de 2 MB.');
+      notify('O arquivo de backup excede o limite seguro de 2 MB.', 'error');
       if (restoreFileRef.current) restoreFileRef.current.value = '';
       return;
     }
@@ -121,13 +167,13 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
       const bytes = new Uint8Array(await file.arrayBuffer());
       const check = validateTextUploadContent(bytes);
       if (!check.ok) {
-        notify(check.error);
+        notify(check.error, 'error');
         return;
       }
       const text = new TextDecoder('utf-8').decode(bytes);
       handleRestoreJson(text);
     } catch {
-      notify('Erro ao ler o arquivo de backup.');
+      notify('Erro ao ler o arquivo de backup.', 'error');
     } finally {
       if (restoreFileRef.current) restoreFileRef.current.value = '';
     }
@@ -488,19 +534,33 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"
+              disabled={isBusy('download-backup-json')}
               onClick={handleDownloadBackup}
-              className="min-h-[46px] flex items-center justify-center gap-2 p-3 rounded-xl bg-gio-surface-elevated hover:bg-gio-surface-interactive border border-gio-border text-gio-text-primary font-bold text-xs transition cursor-pointer"
+              className="min-h-[46px] flex items-center justify-center gap-2 p-3 rounded-xl bg-gio-surface-elevated hover:bg-gio-surface-interactive border border-gio-border disabled:opacity-50 text-gio-text-primary font-bold text-xs transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
             >
-              <Download className="w-4 h-4 text-[#7CA0FF]" />
+              <IconSwap iconKey={doneAction === 'backup' ? 'backup-done' : 'backup'}>
+                {doneAction === 'backup' ? (
+                  <CheckCircle2 className="w-4 h-4 text-[#20C997]" aria-hidden="true" />
+                ) : (
+                  <Download className="w-4 h-4 text-[#7CA0FF]" aria-hidden="true" />
+                )}
+              </IconSwap>
               <span>Baixar Backup Completo (.json)</span>
             </button>
 
             <button
               type="button"
+              disabled={isBusy('download-settings-csv')}
               onClick={handleDownloadCsv}
-              className="min-h-[46px] flex items-center justify-center gap-2 p-3 rounded-xl bg-gio-surface-elevated hover:bg-gio-surface-interactive border border-gio-border text-gio-text-primary font-bold text-xs transition cursor-pointer"
+              className="min-h-[46px] flex items-center justify-center gap-2 p-3 rounded-xl bg-gio-surface-elevated hover:bg-gio-surface-interactive border border-gio-border disabled:opacity-50 text-gio-text-primary font-bold text-xs transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
             >
-              <FileText className="w-4 h-4 text-[#7CA0FF]" />
+              <IconSwap iconKey={doneAction === 'csv' ? 'csv-done' : 'csv'}>
+                {doneAction === 'csv' ? (
+                  <CheckCircle2 className="w-4 h-4 text-[#20C997]" aria-hidden="true" />
+                ) : (
+                  <FileText className="w-4 h-4 text-[#7CA0FF]" aria-hidden="true" />
+                )}
+              </IconSwap>
               <span>Exportar Planilha CSV</span>
             </button>
           </div>
@@ -518,14 +578,20 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
               />
               <button
                 type="button"
+                aria-expanded={isJsonDrawerOpen}
+                aria-controls="settings-json-restore-panel"
                 onClick={() => setIsJsonDrawerOpen(!isJsonDrawerOpen)}
-                className="w-full sm:w-auto min-h-[44px] px-3 py-2 text-xs font-semibold text-[#7CA0FF] hover:bg-gio-surface-elevated rounded-lg whitespace-nowrap cursor-pointer shrink-0"
+                className="w-full sm:w-auto min-h-[44px] px-3 py-2 text-xs font-semibold text-[#7CA0FF] hover:bg-gio-surface-elevated rounded-lg whitespace-nowrap cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
               >
                 {isJsonDrawerOpen ? 'Fechar texto' : 'Colar JSON'}
               </button>
             </div>
 
-            {isJsonDrawerOpen && (
+            <CollapsibleSection
+              id="settings-json-restore-panel"
+              isOpen={isJsonDrawerOpen}
+              ariaLabel="Colar JSON de backup"
+            >
               <div className="pt-2 space-y-2">
                 <textarea
                   rows={3}
@@ -544,7 +610,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                   </button>
                 </div>
               </div>
-            )}
+            </CollapsibleSection>
           </div>
 
           <div className="pt-3 border-t border-gio-border space-y-2">

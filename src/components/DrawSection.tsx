@@ -1,9 +1,9 @@
-import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   Play,
   CheckCircle2,
   Copy,
-  Sparkles,
+  Loader2,
   Flame,
   Award,
   BarChart2,
@@ -13,7 +13,6 @@ import {
   Settings,
   FileBadge2,
   ChevronDown,
-  ChevronUp,
   Users,
   Repeat,
 } from 'lucide-react';
@@ -21,6 +20,7 @@ import { TicketDisplay } from './TicketDisplay';
 import { FortuneWheel } from './FortuneWheel';
 import { SequentialTransitionBanner } from './SequentialTransitionBanner';
 import { Card } from './ui';
+import { CollapsibleSection, IconSwap, useToast } from './ui/motion';
 import {
   RaffleSettings,
   Winner,
@@ -31,6 +31,8 @@ import {
 import { useLanguage } from '../i18n/LanguageContext';
 import { triggerHaptic } from '../utils/haptics';
 import { formatSequentialDelaySeconds } from '../utils/sequentialDraw';
+import { useCopyFeedback, useGuardedAction } from '../utils/clipboardFeedback';
+import { getStage3Feedback } from '../utils/feedbackI18n';
 
 interface DrawSectionProps {
   computed: ComputedRaffle;
@@ -79,18 +81,12 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
   onOpenSettings,
   onGoToParticipants,
 }) => {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const fb = getStage3Feedback(locale);
+  const toast = useToast();
+  const { isCopied, copy } = useCopyFeedback(2000);
+  const { runGuarded } = useGuardedAction(350);
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== null) {
-        clearTimeout(copyTimerRef.current);
-      }
-    };
-  }, []);
 
   const latestWinner = winners.length > 0 ? winners[0] : null;
   const eligibleCount = computed.eligibleTickets.length;
@@ -115,33 +111,35 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
   }, [settings.exclude, isSequentialActive, sequentialDelayLabel, settings.clearParticipantsOnFinish]);
 
   const handleCopyWinner = useCallback(
-    (winner: Winner) => {
+    async (winner: Winner) => {
+      triggerHaptic('light');
       const text = `GIO DA SORTE: ${winner.name} · ${t.overlay.ticketLabel} #${winner.number} (${
         winner.prize || currentPrizeName
       })`;
-      navigator.clipboard.writeText(text).then(() => {
-        setCopiedId(winner.id);
-        if (copyTimerRef.current !== null) {
-          clearTimeout(copyTimerRef.current);
-        }
-        copyTimerRef.current = setTimeout(() => {
-          setCopiedId(null);
-          copyTimerRef.current = null;
-        }, 2000);
-      });
+      const result = await copy(winner.id, text);
+      if (result.skipped) return;
+      if (result.ok) {
+        toast.success(fb.copyTicketSuccess(winner.name, winner.number));
+      } else {
+        toast.error(fb.copyError);
+      }
     },
-    [t.overlay.ticketLabel, currentPrizeName]
+    [t.overlay.ticketLabel, currentPrizeName, copy, toast, fb]
   );
 
   const handleSelectDrum = useCallback(() => {
+    if (settings.drawMode === 'drum') return;
     triggerHaptic('light');
     onUpdateSettings({ drawMode: 'drum' });
-  }, [onUpdateSettings]);
+    toast.info(fb.drawModeChanged(t.draw.blueTicket));
+  }, [settings.drawMode, onUpdateSettings, toast, fb, t.draw.blueTicket]);
 
   const handleSelectWheel = useCallback(() => {
+    if (settings.drawMode === 'wheel') return;
     triggerHaptic('light');
     onUpdateSettings({ drawMode: 'wheel' });
-  }, [onUpdateSettings]);
+    toast.info(fb.drawModeChanged(t.draw.fortuneWheel));
+  }, [settings.drawMode, onUpdateSettings, toast, fb, t.draw.fortuneWheel]);
 
   const handleOpenElimination = useCallback(() => {
     triggerHaptic('light');
@@ -149,9 +147,11 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
   }, [onOpenBattleRoyale]);
 
   const handleTriggerDraw = useCallback(() => {
-    triggerHaptic('medium');
-    onDraw();
-  }, [onDraw]);
+    void runGuarded('trigger-draw', () => {
+      triggerHaptic('medium');
+      onDraw();
+    });
+  }, [onDraw, runGuarded]);
 
   const handleToggleOptions = useCallback(() => {
     setIsOptionsOpen((prev) => !prev);
@@ -173,7 +173,7 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
               role="tab"
               aria-selected={settings.drawMode === 'drum'}
               onClick={handleSelectDrum}
-              className={`min-h-[40px] flex items-center justify-center gap-1.5 px-3 rounded-[calc(var(--gio-radius-md)-2px)] min-w-0 gio-transition cursor-pointer whitespace-nowrap ${
+              className={`min-h-[44px] flex items-center justify-center gap-1.5 px-3.5 rounded-[calc(var(--gio-radius-md)-2px)] min-w-0 gio-transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF] ${
                 settings.drawMode === 'drum'
                   ? 'bg-[#0866F5] text-white font-bold shadow-sm'
                   : 'text-[#9FB3D1] hover:text-white'
@@ -187,7 +187,7 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
               role="tab"
               aria-selected={settings.drawMode === 'wheel'}
               onClick={handleSelectWheel}
-              className={`min-h-[40px] flex items-center justify-center gap-1.5 px-3 rounded-[calc(var(--gio-radius-md)-2px)] min-w-0 gio-transition cursor-pointer whitespace-nowrap ${
+              className={`min-h-[44px] flex items-center justify-center gap-1.5 px-3.5 rounded-[calc(var(--gio-radius-md)-2px)] min-w-0 gio-transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF] ${
                 settings.drawMode === 'wheel'
                   ? 'bg-[#0866F5] text-white font-bold shadow-sm'
                   : 'text-[#9FB3D1] hover:text-white'
@@ -201,7 +201,7 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
           <button
             type="button"
             onClick={handleOpenElimination}
-            className="min-h-[40px] flex items-center gap-1.5 px-3.5 text-xs font-semibold text-[#D6E4FA] hover:text-white bg-gio-bg-deep hover:bg-gio-surface-elevated border border-gio-border hover:border-[#FCD34D]/50 rounded-[var(--gio-radius-md)] whitespace-nowrap gio-transition active:scale-[0.97] cursor-pointer"
+            className="min-h-[44px] flex items-center gap-1.5 px-4 text-xs font-semibold text-[#D6E4FA] hover:text-white bg-gio-bg-deep hover:bg-gio-surface-elevated border border-gio-border hover:border-[#FCD34D]/50 rounded-[var(--gio-radius-md)] whitespace-nowrap gio-transition active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
           >
             <Flame className="w-3.5 h-3.5 shrink-0 text-[#FCD34D]" aria-hidden="true" />
             <span>{t.draw.elimination}</span>
@@ -266,7 +266,11 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
               >
                 {isDrawing ? (
                   <>
-                    <Sparkles className="w-5 h-5 animate-spin text-white" aria-hidden="true" />
+                    <Loader2
+                      className="w-5 h-5 animate-spin text-white"
+                      data-functional-spinner="true"
+                      aria-hidden="true"
+                    />
                     <span>{t.draw.drawingNumber}</span>
                   </>
                 ) : (
@@ -310,7 +314,7 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
               <span className="font-mono text-[#7CA0FF] tabular-nums">#{latestWinner.number}</span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               {onOpenCertificate && (
                 <button
                   type="button"
@@ -318,7 +322,7 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
                     triggerHaptic('light');
                     onOpenCertificate(latestWinner);
                   }}
-                  className="min-h-[40px] px-3 rounded-[var(--gio-radius-sm)] gio-gradient-success border border-[#35D07F]/45 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap gio-transition active:scale-[0.97] cursor-pointer"
+                  className="min-h-[44px] px-3.5 rounded-[var(--gio-radius-sm)] gio-gradient-success border border-[#20C997]/45 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap gio-transition active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
                 >
                   <FileBadge2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Certificado PDF</span>
@@ -330,7 +334,7 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
                   triggerHaptic('light');
                   onOpenVictoryCard(latestWinner);
                 }}
-                className="min-h-[40px] px-3 rounded-[var(--gio-radius-sm)] bg-gio-primary hover:bg-gio-primary-hover text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap gio-transition active:scale-[0.97] cursor-pointer"
+                className="min-h-[44px] px-3.5 rounded-[var(--gio-radius-sm)] bg-[#0866F5] hover:bg-[#0131CD] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap gio-transition active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
               >
                 <ImageIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Cartão VIP</span>
@@ -340,51 +344,62 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
                 onClick={() => handleCopyWinner(latestWinner)}
                 title={t.common.copy}
                 aria-label={`${t.common.copy}: ${latestWinner.name}`}
-                className="min-w-[40px] min-h-[40px] px-2.5 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep hover:bg-gio-surface-elevated border border-gio-border text-gio-text-secondary hover:text-white inline-flex items-center justify-center gio-transition active:scale-[0.95] cursor-pointer"
+                className="min-w-[44px] min-h-[44px] px-2.5 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep hover:bg-gio-surface-elevated border border-gio-border text-gio-text-secondary hover:text-white inline-flex items-center justify-center gio-transition active:scale-[0.95] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
               >
-                {copiedId === latestWinner.id ? (
-                  <CheckCircle2 className="w-4 h-4 text-[#2CE07A]" />
-                ) : (
-                  <Copy className="w-4 h-4" />
-                )}
+                <IconSwap iconKey={isCopied(latestWinner.id) ? 'copied' : 'copy'}>
+                  {isCopied(latestWinner.id) ? (
+                    <CheckCircle2 className="w-4 h-4 text-[#20C997]" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </IconSwap>
               </button>
             </div>
           </div>
         )}
 
-        {/* Collapsible Quick Draw Options (Clean Disclosure — Uncluttered by Default) */}
+        {/* Collapsible Quick Draw Options (Smooth CollapsibleSection Disclosure) */}
         <div className="pt-2 border-t border-white/10">
           <button
             type="button"
             onClick={handleToggleOptions}
             aria-expanded={isOptionsOpen}
-            className="w-full min-h-[40px] flex items-center justify-between gap-2 text-left text-xs gio-transition cursor-pointer group"
+            aria-controls="draw-quick-options-panel"
+            className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left text-xs gio-transition cursor-pointer group rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
           >
             <span className="font-semibold text-[#D6E4FA] group-hover:text-white flex items-center gap-1.5">
-              <Settings className="w-3.5 h-3.5 text-[#7CA0FF] shrink-0" aria-hidden="true" />
+              <Settings className="w-3.5 h-3.5 text-[#00A9FF] shrink-0" aria-hidden="true" />
               <span>Opções rápidas do sorteio</span>
             </span>
             <span className="flex items-center gap-1.5 min-w-0 text-[11px] text-[#8DA8D6]">
               <span className="truncate hidden sm:inline">{optionsSummary}</span>
-              {isOptionsOpen ? (
-                <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-              ) : (
-                <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
-              )}
+              <ChevronDown
+                className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                  isOptionsOpen ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
             </span>
           </button>
 
-          {isOptionsOpen && (
-            <div className="mt-3 pt-3 border-t border-white/[0.07] space-y-3 text-xs">
+          <CollapsibleSection
+            id="draw-quick-options-panel"
+            isOpen={isOptionsOpen}
+            ariaLabel="Opções rápidas do sorteio"
+          >
+            <div className="mt-3 pt-3 border-t border-white/[0.07] space-y-2.5 text-xs">
               <label
                 htmlFor="draw-exclude-winners"
-                className="flex items-center gap-2.5 cursor-pointer text-gio-text-primary select-none min-h-[28px]"
+                className="flex items-center gap-2.5 cursor-pointer text-gio-text-primary select-none min-h-[44px]"
               >
                 <input
                   id="draw-exclude-winners"
                   type="checkbox"
                   checked={settings.exclude}
-                  onChange={(e) => onUpdateSettings({ exclude: e.target.checked })}
+                  onChange={(e) => {
+                    onUpdateSettings({ exclude: e.target.checked });
+                    toast.info(fb.optionToggled(t.draw.excludeWinnersLabel, e.target.checked));
+                  }}
                   className="w-4 h-4 rounded bg-gio-bg-deep border-gio-border accent-[var(--gio-primary)] focus:ring-gio-primary shrink-0"
                 />
                 <span className="font-medium">{t.draw.excludeWinnersLabel}</span>
@@ -392,15 +407,16 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
 
               <label
                 htmlFor="draw-clear-participants-on-finish"
-                className="flex items-start gap-2.5 cursor-pointer text-gio-text-primary select-none min-h-[28px]"
+                className="flex items-start gap-2.5 cursor-pointer text-gio-text-primary select-none min-h-[44px] py-1"
               >
                 <input
                   id="draw-clear-participants-on-finish"
                   type="checkbox"
                   checked={Boolean(settings.clearParticipantsOnFinish)}
-                  onChange={(e) =>
-                    onUpdateSettings({ clearParticipantsOnFinish: e.target.checked })
-                  }
+                  onChange={(e) => {
+                    onUpdateSettings({ clearParticipantsOnFinish: e.target.checked });
+                    toast.info(fb.optionToggled(t.draw.clearParticipantsOnFinishLabel, e.target.checked));
+                  }}
                   className="mt-0.5 w-4 h-4 rounded bg-gio-bg-deep border-gio-border accent-[var(--gio-primary)] focus:ring-gio-primary shrink-0"
                 />
                 <span className="leading-snug">
@@ -415,15 +431,16 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
                 <div className="space-y-2">
                   <label
                     htmlFor="draw-auto-sequential"
-                    className="flex items-start gap-2.5 cursor-pointer text-gio-text-primary select-none min-h-[28px]"
+                    className="flex items-start gap-2.5 cursor-pointer text-gio-text-primary select-none min-h-[44px] py-1"
                   >
                     <input
                       id="draw-auto-sequential"
                       type="checkbox"
                       checked={Boolean(settings.autoSequentialPrizes)}
-                      onChange={(e) =>
-                        onUpdateSettings({ autoSequentialPrizes: e.target.checked })
-                      }
+                      onChange={(e) => {
+                        onUpdateSettings({ autoSequentialPrizes: e.target.checked });
+                        toast.info(fb.optionToggled('Sorteio sequencial automático', e.target.checked));
+                      }}
                       className="mt-0.5 w-4 h-4 rounded bg-gio-bg-deep border-gio-border accent-[var(--gio-primary)] focus:ring-gio-primary shrink-0"
                     />
                     <span className="leading-snug">
@@ -447,10 +464,12 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
                       <select
                         id="draw-sequential-delay"
                         value={settings.sequentialPrizeDelayMs || 2500}
-                        onChange={(e) =>
-                          onUpdateSettings({ sequentialPrizeDelayMs: Number(e.target.value) })
-                        }
-                        className="min-h-[40px] px-3 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep border border-gio-border text-xs text-white font-mono tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] focus:border-gio-primary"
+                        onChange={(e) => {
+                          const ms = Number(e.target.value);
+                          onUpdateSettings({ sequentialPrizeDelayMs: ms });
+                          toast.info(fb.settingsUpdated(`intervalo ${formatSequentialDelaySeconds(ms)}`));
+                        }}
+                        className="min-h-[44px] px-3 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep border border-gio-border text-xs text-white font-mono tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF] focus:border-gio-primary"
                       >
                         <option value={1500}>1,5s</option>
                         <option value={2500}>2,5s</option>
@@ -467,7 +486,7 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
                 <button
                   type="button"
                   onClick={onOpenPrizeQueue}
-                  className="min-h-[40px] px-3 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep hover:bg-gio-surface-elevated border border-gio-border text-xs font-semibold text-[#D6E4FA] hover:text-white inline-flex items-center gap-1.5 gio-transition active:scale-[0.97] cursor-pointer"
+                  className="min-h-[44px] px-3.5 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep hover:bg-gio-surface-elevated border border-gio-border text-xs font-semibold text-[#D6E4FA] hover:text-white inline-flex items-center gap-1.5 gio-transition active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
                 >
                   <Award className="w-3.5 h-3.5 text-[#FCD34D] shrink-0" aria-hidden="true" />
                   <span>{t.draw.prizePodiumBtn}</span>
@@ -475,22 +494,22 @@ export const DrawSection: React.FC<DrawSectionProps> = React.memo(({
                 <button
                   type="button"
                   onClick={onOpenMonteCarlo}
-                  className="min-h-[40px] px-3 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep hover:bg-gio-surface-elevated border border-gio-border text-xs font-semibold text-[#D6E4FA] hover:text-white inline-flex items-center gap-1.5 gio-transition active:scale-[0.97] cursor-pointer"
+                  className="min-h-[44px] px-3.5 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep hover:bg-gio-surface-elevated border border-gio-border text-xs font-semibold text-[#D6E4FA] hover:text-white inline-flex items-center gap-1.5 gio-transition active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
                 >
-                  <BarChart2 className="w-3.5 h-3.5 text-[#2CE07A] shrink-0" aria-hidden="true" />
+                  <BarChart2 className="w-3.5 h-3.5 text-[#20C997] shrink-0" aria-hidden="true" />
                   <span>{t.draw.auditBtn}</span>
                 </button>
                 <button
                   type="button"
                   onClick={onOpenSettings}
-                  className="min-h-[40px] px-3 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep hover:bg-gio-surface-elevated border border-gio-border text-xs font-semibold text-[#D6E4FA] hover:text-white inline-flex items-center gap-1.5 gio-transition active:scale-[0.97] cursor-pointer"
+                  className="min-h-[44px] px-3.5 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep hover:bg-gio-surface-elevated border border-gio-border text-xs font-semibold text-[#D6E4FA] hover:text-white inline-flex items-center gap-1.5 gio-transition active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
                 >
-                  <Settings className="w-3.5 h-3.5 text-[#7CA0FF] shrink-0" aria-hidden="true" />
+                  <Settings className="w-3.5 h-3.5 text-[#00A9FF] shrink-0" aria-hidden="true" />
                   <span>{t.draw.rulesAndBackup}</span>
                 </button>
               </div>
             </div>
-          )}
+          </CollapsibleSection>
         </div>
       </Card>
     </div>

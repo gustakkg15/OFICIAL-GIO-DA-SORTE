@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { OverlayPortal } from './ui/OverlayPortal';
-import { X, Crown, Sparkles, Play, Gift, Volume2, VolumeX, ShieldCheck } from 'lucide-react';
+import { useModalFocusTrap } from './ui/useModalFocusTrap';
+import { GIO_EASE, GIO_REDUCED_TRANSITION } from './ui/motion/motionTokens';
+import { X, Crown, Loader2, Play, Gift, Volume2, VolumeX, ShieldCheck } from 'lucide-react';
 import {
   ComputedRaffle,
   RaffleSettings,
@@ -51,6 +54,10 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
   onToggleSound,
 }) => {
   const [prizeImgFailed, setPrizeImgFailed] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     setPrizeImgFailed(false);
@@ -58,13 +65,17 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
 
   const isCountingDown = sequentialTransition?.status === 'countdown';
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      } else if (e.code === 'Space' && !isDrawing && computed.eligibleTickets.length > 0) {
+  useModalFocusTrap({
+    isOpen,
+    onClose,
+    containerRef: dialogRef,
+    closeOnEscape: true,
+    onTopKeyDown: (e) => {
+      if (e.code === 'Space' && !isDrawing && computed.eligibleTickets.length > 0) {
+        const target = e.target as HTMLElement | null;
+        if (target && (target.tagName === 'BUTTON' || target.tagName === 'INPUT')) {
+          return;
+        }
         e.preventDefault();
         if (isCountingDown && onSkipSequentialDelay) {
           onSkipSequentialDelay();
@@ -72,13 +83,8 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
           onDraw();
         }
       }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isDrawing, isCountingDown, computed.eligibleTickets.length, onClose, onDraw, onSkipSequentialDelay]);
-
-  if (!isOpen) return null;
+    },
+  });
 
   const eligibleCount = computed.eligibleTickets.length;
   const canDraw = eligibleCount > 0 && !isDrawing && !isCountingDown;
@@ -86,7 +92,38 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
 
   return (
     <OverlayPortal isOpen={isOpen}>
-      <div className="fixed inset-0 z-[100] gio-min-h-dvh gio-arena-canvas flex flex-col justify-between p-4 sm:p-8 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain animate-gio-backdrop">
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="presentation-stage-dialog"
+            ref={dialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={descriptionId}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0, transition: { duration: 0.08 } }
+                : { opacity: 0, scale: 0.985, transition: { duration: 0.16, ease: GIO_EASE.out } }
+            }
+            transition={
+              prefersReducedMotion
+                ? GIO_REDUCED_TRANSITION
+                : { duration: 0.2, ease: GIO_EASE.out }
+            }
+            className="fixed inset-0 z-[100] gio-min-h-dvh max-h-[100dvh] gio-arena-canvas flex flex-col justify-between p-4 sm:p-8 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain focus:outline-none will-change-transform"
+          >
+            <h2 id={titleId} className="sr-only">
+              Modo Telão ao Vivo — GIO DA SORTE
+            </h2>
+            <p id={descriptionId} className="sr-only">
+              {settings.currentPrize
+                ? `Prêmio em Disputa: ${settings.currentPrize}`
+                : 'Apresentação ao vivo do sorteio em tela cheia'}
+            </p>
       {/* Presentation Top Bar */}
       <div className="flex flex-wrap items-center justify-between max-w-6xl mx-auto w-full gap-3">
         <div className="min-w-0">
@@ -207,7 +244,11 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
           <div className="pt-2 min-h-[104px] flex flex-col items-center justify-center text-center">
             {isDrawing ? (
               <div className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[#0866F5]/20 border border-[#7CA0FF]/35 text-white font-bold text-base sm:text-lg">
-                <Sparkles className="w-5 h-5 animate-spin text-[#22D3EE] shrink-0" />
+                <Loader2
+                  data-functional-spinner="true"
+                  className="w-5 h-5 animate-spin text-[#00A9FF] shrink-0"
+                  aria-hidden="true"
+                />
                 <span>Embaralhando e sorteando bilhete...</span>
               </div>
             ) : showWinner && latestWinner ? (
@@ -265,12 +306,16 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
           >
             {isDrawing ? (
               <>
-                <Sparkles className="w-7 h-7 animate-spin" />
+                <Loader2
+                  data-functional-spinner="true"
+                  className="w-7 h-7 animate-spin"
+                  aria-hidden="true"
+                />
                 <span>Girando...</span>
               </>
             ) : (
               <>
-                <Play className="w-7 h-7 fill-white" />
+                <Play className="w-7 h-7 fill-white" aria-hidden="true" />
                 <span>SORTEAR AGORA</span>
               </>
             )}
@@ -285,7 +330,9 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({
       <div className="max-w-6xl mx-auto w-full text-center text-xs text-gio-text-muted">
         GIO DA SORTE · Sorteio proporcional com algoritmo criptográfico · Taxa de {settings.rate} moedas por bilhete
       </div>
-      </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </OverlayPortal>
   );
 };

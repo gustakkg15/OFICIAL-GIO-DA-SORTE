@@ -1,10 +1,14 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useId, useRef } from 'react';
 import { X, AlertCircle, CheckCircle2, AlertTriangle, Info, Loader2 } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from './Button';
 import { OverlayPortal } from './OverlayPortal';
+import { useModalFocusTrap } from './useModalFocusTrap';
+import { GIO_EASE, GIO_REDUCED_TRANSITION } from './motion/motionTokens';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 /* ==========================================================================
- * 1. MODAL & DIALOG (WITH FOCUS TRAP & ESCAPE CLOSE)
+ * 1. MODAL & DIALOG (ANIMATEPRESENCE, FOCUS TRAP, ARIA & ESCAPE STACK)
  * ========================================================================== */
 
 export interface ModalProps {
@@ -12,9 +16,17 @@ export interface ModalProps {
   onClose: () => void;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
+  /** Optional explicit accessible description ID when subtitle is omitted. */
+  ariaDescribedBy?: string;
   icon?: React.ReactNode;
   footer?: React.ReactNode;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl';
+  /** Layer z-index class. Defaults to z-[100] (primary); use z-[110] for authorized submodals. */
+  zIndexClass?: string;
+  /** Allow closing via Escape key. Defaults to true. */
+  closeOnEscape?: boolean;
+  /** Allow closing when clicking the backdrop overlay. Defaults to true. */
+  closeOnBackdropClick?: boolean;
   children: React.ReactNode;
 }
 
@@ -29,125 +41,139 @@ const MAX_WIDTH_CLASSES = {
   '5xl': 'max-w-5xl',
 };
 
-const FOCUSABLE_SELECTOR =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 export const Modal: React.FC<ModalProps> = ({
   isOpen,
   onClose,
   title,
   subtitle,
+  ariaDescribedBy,
   icon,
   footer,
   maxWidth = 'lg',
+  zIndexClass = 'z-[100]',
+  closeOnEscape = true,
+  closeOnBackdropClick = true,
   children,
 }) => {
+  const { t } = useLanguage();
   const titleId = useId();
+  const subtitleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useReducedMotion();
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const previousFocused = document.activeElement as HTMLElement | null;
+  useModalFocusTrap({
+    isOpen,
+    onClose,
+    containerRef: dialogRef,
+    closeOnEscape,
+  });
 
-    const focusTimer = setTimeout(() => {
-      const container = dialogRef.current;
-      if (!container) return;
-      const focusables = container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
-      if (focusables.length > 0) {
-        focusables[0].focus();
-      } else {
-        container.focus();
-      }
-    }, 20);
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-        return;
-      }
-
-      if (e.key === 'Tab' && dialogRef.current) {
-        const focusables = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-          (el) => el.offsetParent !== null
-        );
-        if (focusables.length === 0) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      clearTimeout(focusTimer);
-      window.removeEventListener('keydown', handleKeyDown);
-      if (previousFocused && typeof previousFocused.focus === 'function') {
-        previousFocused.focus();
-      }
-    };
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
+  const describedBy = subtitle ? subtitleId : ariaDescribedBy;
 
   return (
     <OverlayPortal isOpen={isOpen}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) onClose();
-        }}
-        className="fixed inset-0 z-[100] gio-min-h-dvh bg-black/75 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain animate-gio-backdrop"
-      >
-        <div
-          ref={dialogRef}
-          tabIndex={-1}
-          onClick={(e) => e.stopPropagation()}
-          onMouseDown={(e) => e.stopPropagation()}
-          className={`bg-gio-surface border border-white/[0.12] w-full ${MAX_WIDTH_CLASSES[maxWidth]} rounded-2xl shadow-[var(--gio-shadow-lg)] overflow-hidden flex flex-col max-h-[92dvh] my-auto animate-gio-modal focus:outline-none`}
-        >
-          <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3 bg-gio-surface-elevated/60 shrink-0">
-            <div className="flex items-center gap-3 min-w-0">
-              {icon && (
-                <div className="w-9 h-9 rounded-lg bg-white/[0.05] border border-white/[0.1] flex items-center justify-center text-[#60A5FA] shrink-0">
-                  {icon}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="gio-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={describedBy}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={
+              prefersReducedMotion
+                ? GIO_REDUCED_TRANSITION
+                : { duration: 0.2, ease: GIO_EASE.out }
+            }
+            onClick={(e) => {
+              if (closeOnBackdropClick && e.target === e.currentTarget) {
+                onClose();
+              }
+            }}
+            className={`fixed inset-0 ${zIndexClass} gio-min-h-dvh bg-[#050D20]/82 backdrop-blur-md flex items-start justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain`}
+          >
+            <motion.div
+              ref={dialogRef}
+              tabIndex={-1}
+              initial={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, scale: 0.96, y: 8 }
+              }
+              animate={
+                prefersReducedMotion
+                  ? { opacity: 1 }
+                  : { opacity: 1, scale: 1, y: 0 }
+              }
+              exit={
+                prefersReducedMotion
+                  ? { opacity: 0, transition: { duration: 0.08 } }
+                  : {
+                      opacity: 0,
+                      scale: 0.97,
+                      y: 6,
+                      transition: { duration: 0.16, ease: GIO_EASE.out },
+                    }
+              }
+              transition={
+                prefersReducedMotion
+                  ? GIO_REDUCED_TRANSITION
+                  : { duration: 0.2, ease: GIO_EASE.out }
+              }
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              className={`bg-gio-surface border border-white/[0.12] w-full ${MAX_WIDTH_CLASSES[maxWidth]} rounded-2xl shadow-[var(--gio-shadow-lg)] overflow-hidden flex flex-col max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] my-auto focus:outline-none will-change-transform`}
+            >
+              <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-white/[0.08] flex items-center justify-between gap-3 bg-gio-surface-elevated/60 shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  {icon && (
+                    <div className="w-9 h-9 rounded-lg bg-white/[0.05] border border-white/[0.1] flex items-center justify-center text-[#00A9FF] shrink-0">
+                      {icon}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <h3
+                      id={titleId}
+                      className="font-display font-bold text-base sm:text-lg text-gio-text-primary truncate"
+                    >
+                      {title}
+                    </h3>
+                    {subtitle && (
+                      <p
+                        id={subtitleId}
+                        className="text-xs text-gio-text-secondary truncate mt-0.5"
+                      >
+                        {subtitle}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label={t.common.close}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center text-gio-text-secondary hover:text-gio-text-primary hover:bg-white/[0.08] active:scale-[0.96] rounded-xl gio-transition shrink-0 cursor-pointer"
+                >
+                  <X className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="p-4 sm:p-5 overflow-y-auto overscroll-contain flex-1 space-y-4 min-w-0">
+                {children}
+              </div>
+
+              {footer && (
+                <div className="px-4 sm:px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-3.5 border-t border-white/[0.08] bg-gio-bg-deep/70 flex items-center justify-end gap-2.5 flex-wrap shrink-0">
+                  {footer}
                 </div>
               )}
-              <div className="min-w-0">
-                <h3 id={titleId} className="font-display font-bold text-base sm:text-lg text-gio-text-primary truncate">
-                  {title}
-                </h3>
-                {subtitle && <p className="text-xs text-gio-text-secondary truncate mt-0.5">{subtitle}</p>}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Fechar"
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center text-gio-text-secondary hover:text-gio-text-primary hover:bg-white/[0.08] active:scale-[0.96] rounded-lg gio-transition shrink-0 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="p-5 overflow-y-auto overscroll-contain flex-1 space-y-4 min-w-0">{children}</div>
-
-          {footer && (
-            <div className="px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-3.5 border-t border-white/[0.08] bg-gio-bg-deep/70 flex items-center justify-end gap-2 flex-wrap shrink-0">
-              {footer}
-            </div>
-          )}
-        </div>
-      </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </OverlayPortal>
   );
 };
@@ -162,6 +188,7 @@ export interface DialogProps {
   cancelLabel?: string;
   variant?: 'primary' | 'danger' | 'success';
   loading?: boolean;
+  zIndexClass?: string;
 }
 
 export const Dialog: React.FC<DialogProps> = ({
@@ -174,13 +201,17 @@ export const Dialog: React.FC<DialogProps> = ({
   cancelLabel = 'Cancelar',
   variant = 'primary',
   loading = false,
+  zIndexClass,
 }) => {
+  const descriptionId = useId();
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       title={title}
+      ariaDescribedBy={descriptionId}
       maxWidth="sm"
+      zIndexClass={zIndexClass}
       footer={
         <>
           <Button variant="secondary" size="sm" onClick={onClose} disabled={loading}>
@@ -192,7 +223,9 @@ export const Dialog: React.FC<DialogProps> = ({
         </>
       }
     >
-      <p className="text-xs sm:text-sm text-gio-text-secondary leading-relaxed">{description}</p>
+      <p id={descriptionId} className="text-xs sm:text-sm text-gio-text-secondary leading-relaxed">
+        {description}
+      </p>
     </Modal>
   );
 };
@@ -300,7 +333,11 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
       aria-live="polite"
       className={`py-8 px-4 flex flex-col items-center justify-center gap-2.5 text-gio-text-secondary ${className}`}
     >
-      <Loader2 className="w-6 h-6 text-[#7CA0FF] animate-spin" />
+      <Loader2
+        data-functional-spinner="true"
+        className="w-6 h-6 text-[#00A9FF] animate-spin"
+        aria-hidden="true"
+      />
       <span className="text-xs font-semibold">{label}</span>
     </div>
   );

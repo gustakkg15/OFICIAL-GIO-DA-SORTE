@@ -314,6 +314,35 @@ export interface TranslationDictionary {
     continueWithGoogle: string;
     firebaseSecurityNote: string;
     localWorkspaceSummary: string;
+    authWelcomeHeading: string;
+    authWelcomeSubtext: string;
+    authEmailHeading: string;
+    authEmailSubtext: string;
+    authRegisterHeading: string;
+    authRegisterSubtext: string;
+    authForgotHeading: string;
+    authForgotSubtext: string;
+    lastUsedLabel: string;
+    orDivider: string;
+    continueWithEmail: string;
+    backToMethods: string;
+    noAccountPrompt: string;
+    createAccountAction: string;
+    hasAccountPrompt: string;
+    signInAction: string;
+    preferGooglePrompt: string;
+    legalNoticePrefix: string;
+    legalNoticeAnd: string;
+    termsLabel: string;
+    privacyLabel: string;
+    registerConsentPrefix: string;
+    registerConsentSuffix: string;
+    showPasswordAria: string;
+    hidePasswordAria: string;
+    throttleWaitPrefix: string;
+    throttleWaitSuffix: string;
+    guestPreferencesBtn: string;
+    connectingGoogle: string;
   };
   participantsSection: {
     title: string;
@@ -732,8 +761,37 @@ export const TRANSLATIONS: Record<AppLocale, TranslationDictionary> = {
       backToLogin: 'Voltar para tela de login',
       orConnectWith: 'ou conecte com',
       continueWithGoogle: 'Continuar com Google',
-      firebaseSecurityNote: 'Criptografia e autenticação gerenciadas por Google Firebase',
+      firebaseSecurityNote: 'Autenticação protegida por Google Firebase',
       localWorkspaceSummary: 'Resumo da Sessão Local',
+      authWelcomeHeading: 'Bem-vindo de volta',
+      authWelcomeSubtext: 'Acesse sua conta para sincronizar sorteios, salas e certificados em nuvem.',
+      authEmailHeading: 'Entrar com e-mail',
+      authEmailSubtext: 'Informe seu e-mail e senha para acessar sua conta GIO DA SORTE.',
+      authRegisterHeading: 'Criar sua conta',
+      authRegisterSubtext: 'Comece gratuitamente e mantenha seus sorteios protegidos na nuvem.',
+      authForgotHeading: 'Recuperar acesso',
+      authForgotSubtext: 'Enviaremos um link seguro para você redefinir sua senha.',
+      lastUsedLabel: 'Último utilizado',
+      orDivider: 'ou',
+      continueWithEmail: 'Entrar com e-mail',
+      backToMethods: 'Outras opções de acesso',
+      noAccountPrompt: 'Ainda não tem uma conta?',
+      createAccountAction: 'Criar conta',
+      hasAccountPrompt: 'Já possui uma conta?',
+      signInAction: 'Entrar',
+      preferGooglePrompt: 'Prefere acesso instantâneo?',
+      legalNoticePrefix: 'Ao continuar, você concorda com nossos',
+      legalNoticeAnd: 'e',
+      termsLabel: 'Termos de Uso',
+      privacyLabel: 'Política de Privacidade',
+      registerConsentPrefix: 'Declaro ter 18 anos ou mais (ou autorização legal) e concordo com os',
+      registerConsentSuffix: 'Seu e-mail é usado exclusivamente para acesso e segurança da conta.',
+      showPasswordAria: 'Mostrar senha',
+      hidePasswordAria: 'Ocultar senha',
+      throttleWaitPrefix: 'Aguarde',
+      throttleWaitSuffix: 'antes de tentar novamente.',
+      guestPreferencesBtn: 'Preferências',
+      connectingGoogle: 'Conectando com Google...',
     },
     participantsSection: {
       title: 'Gerenciamento de Participantes',
@@ -1150,8 +1208,37 @@ export const TRANSLATIONS: Record<AppLocale, TranslationDictionary> = {
       backToLogin: 'Back to sign in',
       orConnectWith: 'or continue with',
       continueWithGoogle: 'Continue with Google',
-      firebaseSecurityNote: 'Password encryption and authentication managed by Google Firebase',
+      firebaseSecurityNote: 'Protected authentication powered by Google Firebase',
       localWorkspaceSummary: 'Local Session Summary',
+      authWelcomeHeading: 'Welcome back',
+      authWelcomeSubtext: 'Sign in to sync your live draws, rooms, and certificates in the cloud.',
+      authEmailHeading: 'Sign in with email',
+      authEmailSubtext: 'Enter your email and password to access your GIO DA SORTE account.',
+      authRegisterHeading: 'Create your account',
+      authRegisterSubtext: 'Get started for free and keep your giveaways safely backed up.',
+      authForgotHeading: 'Reset your password',
+      authForgotSubtext: 'We will send a secure recovery link to your inbox.',
+      lastUsedLabel: 'Last used',
+      orDivider: 'or',
+      continueWithEmail: 'Sign in with email',
+      backToMethods: 'Other sign-in options',
+      noAccountPrompt: "Don't have an account?",
+      createAccountAction: 'Create account',
+      hasAccountPrompt: 'Already have an account?',
+      signInAction: 'Sign in',
+      preferGooglePrompt: 'Prefer instant sign-in?',
+      legalNoticePrefix: 'By continuing, you agree to our',
+      legalNoticeAnd: 'and',
+      termsLabel: 'Terms of Use',
+      privacyLabel: 'Privacy Policy',
+      registerConsentPrefix: 'I confirm I am 18 or older (or have legal guardian consent) and agree to the',
+      registerConsentSuffix: 'Your email is used strictly for authentication and account security.',
+      showPasswordAria: 'Show password',
+      hidePasswordAria: 'Hide password',
+      throttleWaitPrefix: 'Please wait',
+      throttleWaitSuffix: 'before trying again.',
+      guestPreferencesBtn: 'Preferences',
+      connectingGoogle: 'Connecting with Google...',
     },
     participantsSection: {
       title: 'Participant Management',
@@ -1568,8 +1655,37 @@ export const TRANSLATIONS: Record<AppLocale, TranslationDictionary> = {
       backToLogin: 'Volver al inicio de sesión',
       orConnectWith: 'o conéctate con',
       continueWithGoogle: 'Continuar con Google',
-      firebaseSecurityNote: 'Cifrado y autenticación gestionados por Google Firebase',
+      firebaseSecurityNote: 'Autenticación protegida por Google Firebase',
       localWorkspaceSummary: 'Resumen de la Sesión Local',
+      authWelcomeHeading: 'Te damos la bienvenida',
+      authWelcomeSubtext: 'Accede a tu cuenta para sincronizar sorteos, salas y certificados en la nube.',
+      authEmailHeading: 'Entrar con correo',
+      authEmailSubtext: 'Ingresa tu correo y contraseña para acceder a tu cuenta GIO DA SORTE.',
+      authRegisterHeading: 'Crea tu cuenta',
+      authRegisterSubtext: 'Comienza gratis y mantén tus sorteos protegidos en la nube.',
+      authForgotHeading: 'Recuperar acceso',
+      authForgotSubtext: 'Enviaremos un enlace seguro para que restablezcas tu contraseña.',
+      lastUsedLabel: 'Último utilizado',
+      orDivider: 'o',
+      continueWithEmail: 'Entrar con correo',
+      backToMethods: 'Otras opciones de acceso',
+      noAccountPrompt: '¿Aún no tienes cuenta?',
+      createAccountAction: 'Crear cuenta',
+      hasAccountPrompt: '¿Ya tienes una cuenta?',
+      signInAction: 'Entrar',
+      preferGooglePrompt: '¿Prefieres acceso instantáneo?',
+      legalNoticePrefix: 'Al continuar, aceptas nuestros',
+      legalNoticeAnd: 'y',
+      termsLabel: 'Términos de Uso',
+      privacyLabel: 'Política de Privacidad',
+      registerConsentPrefix: 'Declaro tener 18 años o más (o autorización legal) y acepto los',
+      registerConsentSuffix: 'Tu correo se usa exclusivamente para acceso y seguridad de tu cuenta.',
+      showPasswordAria: 'Mostrar contraseña',
+      hidePasswordAria: 'Ocultar contraseña',
+      throttleWaitPrefix: 'Espera',
+      throttleWaitSuffix: 'antes de intentarlo de nuevo.',
+      guestPreferencesBtn: 'Preferencias',
+      connectingGoogle: 'Conectando con Google...',
     },
     participantsSection: {
       title: 'Gestión de Participantes',

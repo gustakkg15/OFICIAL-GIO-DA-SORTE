@@ -27,6 +27,11 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { OverlayPortal } from '../ui/OverlayPortal';
 import { GioLogo } from '../ui/GioLogo';
 import {
+  isTopModalInStack,
+  pushModalToStack,
+  removeModalFromStack,
+} from '../ui/modalStack';
+import {
   TOOL_CARDS,
   WELCOME_FEATURES,
   type OnboardingToolIconId,
@@ -142,14 +147,17 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     }
   }, [stage]);
 
-  // Focus & keyboard handling (Escape to dismiss/skip without blocking app)
+  // Focus & keyboard handling (coordinated with modalStack so AccountModal submodal takes priority)
   useEffect(() => {
     if (!isOpen) return;
+    const modalStackId = `onboarding-modal-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    pushModalToStack(modalStackId);
     const timer = setTimeout(() => {
       dialogRef.current?.focus();
     }, 30);
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (!isTopModalInStack(modalStackId)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         if (stage === 6) {
@@ -161,6 +169,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      removeModalFromStack(modalStackId);
       clearTimeout(timer);
       window.removeEventListener('keydown', handleKeyDown);
     };
@@ -207,7 +216,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       <AnimatePresence>
         {isOpen && (
           <div
-            className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
             role="dialog"
             aria-modal="true"
             aria-label={`Onboarding GIO DA SORTE — Etapa ${stage} de 6: ${STAGE_LABELS[stage]}`}
@@ -219,8 +228,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: isReducedMotion ? 0.1 : 0.22, ease: [0.23, 1, 0.32, 1] }}
-              className="fixed inset-0 bg-[#030816]/82 backdrop-blur-md"
+              transition={{ duration: isReducedMotion ? 0.1 : 0.2, ease: [0.23, 1, 0.32, 1] }}
+              className="fixed inset-0 bg-[#050D20]/82 backdrop-blur-md"
             />
 
             {/* Main Glassmorphic Container */}
@@ -255,7 +264,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                       onClick={onToggleReducedMotion}
                       aria-pressed={isReducedMotion}
                       title="Alternar modo de animações reduzidas"
-                      className="min-h-[38px] px-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[11px] font-semibold text-[#9FB3D1] hover:text-white active:scale-[0.96] gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D2FF]"
+                      className="min-h-[44px] px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-[11px] font-semibold text-[#9FB3D1] hover:text-white active:scale-[0.96] gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
                     >
                       {isReducedMotion ? 'Movimento: Reduzido' : 'Movimento: Suave'}
                     </button>
@@ -264,7 +273,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                       type="button"
                       onClick={() => (stage === 6 ? onComplete() : onSkip())}
                       aria-label="Fechar onboarding"
-                      className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[#9FB3D1] hover:text-white hover:bg-white/10 active:scale-[0.95] gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D2FF]"
+                      className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[#9FB3D1] hover:text-white hover:bg-white/10 active:scale-[0.95] gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
                     >
                       <X className="w-5 h-5" aria-hidden="true" />
                     </button>
@@ -774,7 +783,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                                         type="button"
                                         onClick={() => handleRemoveDraftParticipant(idx)}
                                         aria-label={`Remover ${p.name}`}
-                                        className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-[#9FB3D1] hover:text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+                                        className="min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center text-[#9FB3D1] hover:text-rose-300 hover:bg-rose-500/15 cursor-pointer"
                                       >
                                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                                       </button>

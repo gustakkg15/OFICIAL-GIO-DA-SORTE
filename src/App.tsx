@@ -82,9 +82,22 @@ import {
   getStoredConsent,
   saveConsent,
 } from './utils/privacyConsent';
+import {
+  MODAL_Z_INDEX,
+  ModalOrchestratorState,
+  canTriggerShortcutModal,
+  closeModalByType,
+  hasActiveModalOverlay,
+  openContextualSubmodal,
+  openMobileDrawerSafe,
+  openPrimaryModal,
+} from './utils/modalOrchestrator';
 import { DrawCelebrationOverlay } from './components/DrawCelebrationOverlay';
 import { RaffleSummaryStrip } from './components/RaffleSummaryStrip';
 import { RecentWinnersCard } from './components/RecentWinnersCard';
+import { useLanguage } from './i18n/LanguageContext';
+import { syncDocumentMetadata } from './seo/metadataManager';
+import { TabSkeleton } from './components/ui/motion';
 import { Sparkles, Users } from 'lucide-react';
 
 // Route-level & modal-level code splitting to keep the initial draw stage lean and 60fps
@@ -164,18 +177,9 @@ const DEFAULT_RAFFLE_ACCENT_HEXES = [
   '#64748B',
 ] as const;
 
-const TabLoadingFallback: React.FC = () => (
-  <div
-    role="status"
-    aria-label="Carregando seção"
-    className="min-h-[260px] rounded-[var(--gio-radius-lg)] border border-[#244482]/40 bg-[#061026]/70 flex items-center justify-center p-8"
-  >
-    <div className="flex items-center gap-3 text-xs font-semibold text-[#9FB3D1]">
-      <span className="w-4 h-4 rounded-full border-2 border-[#39A9FF]/30 border-t-[#39A9FF] animate-spin" />
-      <span>Carregando módulo...</span>
-    </div>
-  </div>
-);
+const TabLoadingFallback: React.FC<{ variant?: 'draw' | 'search' | 'stats' | 'history' | 'arena' | 'default' }> = ({
+  variant = 'default',
+}) => <TabSkeleton variant={variant} delayMs={120} label="Carregando módulo..." />;
 
 export interface PrivateRaffleSnapshot {
   uid: string;
@@ -591,6 +595,7 @@ export function normalizePublicRaffle(raw: unknown, fallbackCode?: string): Publ
 }
 
 export default function App() {
+  const { locale, t } = useLanguage();
   const initialWorkspacesRef = useRef<{ raffles: RaffleWorkspace[]; activeRaffleId: string } | null>(null);
   if (initialWorkspacesRef.current === null) {
     initialWorkspacesRef.current = loadInitialWorkspaces();
@@ -599,11 +604,6 @@ export default function App() {
   const [raffles, setRaffles] = useState<RaffleWorkspace[]>(() => initialWorkspacesRef.current!.raffles);
   const [activeRaffleId, setActiveRaffleId] = useState<string>(() => initialWorkspacesRef.current!.activeRaffleId);
   const [mesaViewMode, setMesaViewMode] = useState<MesaViewMode>('single');
-  const [workspaceModalState, setWorkspaceModalState] = useState<{
-    isOpen: boolean;
-    mode: 'create' | 'edit';
-    target: RaffleWorkspace | null;
-  }>({ isOpen: false, mode: 'create', target: null });
   const [multiDrawStates, setMultiDrawStates] = useState<Record<string, MultiDrawSlotState>>({});
   const multiDrawStatesRef = useRef<Record<string, MultiDrawSlotState>>(multiDrawStates);
   multiDrawStatesRef.current = multiDrawStates;
@@ -709,37 +709,83 @@ export default function App() {
     }
     return false;
   });
-  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [soundActive, setSoundActive] = useState<boolean>(() => isSoundEnabled());
 
   // Firebase Auth & Cloud Sync State
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
   const [cloudHydratedUid, setCloudHydratedUid] = useState<string | null>(null);
-  const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [signOutRequestSeq, setSignOutRequestSeq] = useState(0);
   const [syncStatus, setSyncStatus] = useState<'synced' | 'saving' | 'offline' | 'error'>('synced');
 
-  // Interactive Modals & Mobile Workspace State
+  // Interactive Mobile Workspace & Non-blocking Consent Banner State
   const [mobileWorkspaceTab, setMobileWorkspaceTab] = useState<'draw' | 'participants'>('draw');
-  const [isPrizeModalOpen, setIsPrizeModalOpen] = useState(false);
-  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-  const [isPresentationOpen, setIsPresentationOpen] = useState(false);
-  const [isPrintSheetOpen, setIsPrintSheetOpen] = useState(false);
-  const [isBattleRoyaleOpen, setIsBattleRoyaleOpen] = useState(false);
-  const [isMonteCarloOpen, setIsMonteCarloOpen] = useState(false);
-  const [isPrizeQueueOpen, setIsPrizeQueueOpen] = useState(false);
-  const [isObsOverlayOpen, setIsObsOverlayOpen] = useState(false);
-  const [isFinderOpen, setIsFinderOpen] = useState(false);
-  const [legalModalTab, setLegalModalTab] = useState<LegalTabId | null>(null);
   const [consentState, setConsentState] = useState<ConsentPreferences | null>(() => getStoredConsent());
   const [isConsentBannerOpen, setIsConsentBannerOpen] = useState<boolean>(() => getStoredConsent() === null);
   const [consentInitialCustomize, setConsentInitialCustomize] = useState(false);
 
   // Intelligent Onboarding & Contextual Tips State (isolated from raffle data & Firestore)
   const [onboardingState, setOnboardingState] = useState<OnboardingState>(() => loadOnboardingState(null));
-  const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(() =>
-    shouldAutoStartOnboarding(loadOnboardingState(null))
-  );
+
+  // Centralized Modal & Drawer Orchestrator (replaces 17 uncoordinated independent states)
+  const [modalState, setModalState] = useState<ModalOrchestratorState>(() => ({
+    primary: shouldAutoStartOnboarding(loadOnboardingState(null)) ? { type: 'onboarding' } : null,
+    submodal: null,
+    mobileDrawerOpen: false,
+  }));
+  const modalStateRef = useRef<ModalOrchestratorState>(modalState);
+  modalStateRef.current = modalState;
+
+  // Derived deterministic overlay selectors (single primary at z-[100] + authorized submodal at z-[110])
+  const isMobileDrawerOpen = modalState.mobileDrawerOpen;
+  const isAccountSubmodal = modalState.submodal?.type === 'account';
+  const isAccountOpen = modalState.primary?.type === 'account' || isAccountSubmodal;
+  const isPrizeModalOpen = modalState.primary?.type === 'prize-config';
+  const isSettingsModalOpen = modalState.primary?.type === 'settings';
+  const isPresentationOpen = modalState.primary?.type === 'presentation';
+  const isPrintSheetOpen = modalState.primary?.type === 'print-sheet';
+  const isBattleRoyaleOpen = modalState.primary?.type === 'battle-royale';
+  const isMonteCarloOpen = modalState.primary?.type === 'monte-carlo';
+  const isPrizeQueueOpen = modalState.primary?.type === 'prize-queue';
+  const isObsOverlayOpen = modalState.primary?.type === 'obs-overlay';
+  const isFinderOpen = modalState.primary?.type === 'finder';
+  const isOnboardingOpen = modalState.primary?.type === 'onboarding';
+  const isLegalSubmodal = modalState.submodal?.type === 'legal';
+  const legalModalTab: LegalTabId | null =
+    modalState.submodal?.type === 'legal'
+      ? modalState.submodal.tab
+      : modalState.primary?.type === 'legal'
+      ? modalState.primary.tab
+      : null;
+
+  const workspaceModalState = useMemo<{
+    isOpen: boolean;
+    mode: 'create' | 'edit';
+    target: RaffleWorkspace | null;
+  }>(() => {
+    if (modalState.primary?.type === 'workspace') {
+      return {
+        isOpen: true,
+        mode: modalState.primary.mode,
+        target: modalState.primary.target,
+      };
+    }
+    return { isOpen: false, mode: 'create', target: null };
+  }, [modalState.primary]);
+
+  const selectedWinnerForCard = useMemo<{ winner: Winner; raffleId: string } | null>(() => {
+    if (modalState.primary?.type === 'victory-card') {
+      return { winner: modalState.primary.winner, raffleId: modalState.primary.raffleId };
+    }
+    return null;
+  }, [modalState.primary]);
+
+  const selectedWinnerForCertificate = useMemo<{ winner: Winner; raffleId: string } | null>(() => {
+    if (modalState.primary?.type === 'certificate') {
+      return { winner: modalState.primary.winner, raffleId: modalState.primary.raffleId };
+    }
+    return null;
+  }, [modalState.primary]);
+
   const onboardingInitializedUidRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -749,7 +795,7 @@ export default function App() {
     const loaded = loadOnboardingState(uid);
     setOnboardingState(loaded);
     if (!shouldAutoStartOnboarding(loaded)) {
-      setIsOnboardingOpen(false);
+      setModalState((prev) => closeModalByType(prev, 'onboarding'));
     }
   }, [currentUser?.uid]);
 
@@ -772,9 +818,8 @@ export default function App() {
 
   const handleStartOnboardingTour = useCallback(() => {
     setMesaViewMode('single');
-    setIsMobileDrawerOpen(false);
     updateOnboardingState((prev) => markOnboardingStage(prev, 4, 0));
-    setIsOnboardingOpen(true);
+    setModalState((prev) => openPrimaryModal(prev, { type: 'onboarding' }));
   }, [updateOnboardingState]);
 
   const handleOnboardingTourStepChange = useCallback(
@@ -791,28 +836,26 @@ export default function App() {
 
   const handleCompleteOnboarding = useCallback(() => {
     updateOnboardingState((prev) => completeOnboardingState(prev));
-    setIsOnboardingOpen(false);
+    setModalState((prev) => closeModalByType(prev, 'onboarding'));
   }, [updateOnboardingState]);
 
   const handleSkipOnboarding = useCallback(() => {
     updateOnboardingState((prev) => skipOnboardingState(prev));
-    setIsOnboardingOpen(false);
+    setModalState((prev) => closeModalByType(prev, 'onboarding'));
   }, [updateOnboardingState]);
 
   const handleRestartOnboarding = useCallback(() => {
-    setIsMobileDrawerOpen(false);
     updateOnboardingState((prev) => restartOnboardingState(prev));
-    setIsOnboardingOpen(true);
+    setModalState((prev) => openPrimaryModal(prev, { type: 'onboarding' }));
   }, [updateOnboardingState]);
 
   const handleOpenOnboardingManual = useCallback(() => {
-    setIsMobileDrawerOpen(false);
     updateOnboardingState((prev) => {
       const targetStage: OnboardingStage =
         prev.completed || prev.currentStage === 6 || prev.currentStage === 4 ? 1 : prev.currentStage;
       return markOnboardingStage(prev, targetStage);
     });
-    setIsOnboardingOpen(true);
+    setModalState((prev) => openPrimaryModal(prev, { type: 'onboarding' }));
   }, [updateOnboardingState]);
 
   const handleToggleOnboardingReducedMotion = useCallback(() => {
@@ -886,14 +929,6 @@ export default function App() {
     () => ALL_CONTEXTUAL_TIP_IDS.filter((id) => onboardingState.dismissedTips[id]).length,
     [onboardingState.dismissedTips]
   );
-  const [selectedWinnerForCard, setSelectedWinnerForCard] = useState<{
-    winner: Winner;
-    raffleId: string;
-  } | null>(null);
-  const [selectedWinnerForCertificate, setSelectedWinnerForCertificate] = useState<{
-    winner: Winner;
-    raffleId: string;
-  } | null>(null);
   const [rosterHash, setRosterHash] = useState<string>('');
 
   // Drawing Animation & Celebration Overlay State
@@ -985,6 +1020,15 @@ export default function App() {
   // Isolated External Public Raffle Consultation State (Alternative C — Hybrid Architecture)
   const [externalRaffle, setExternalRaffle] = useState<PublicRaffle | null>(null);
   const isViewingExternalRaffle = externalRaffle !== null;
+
+  // Keep document title, canonical link, OG metadata and noindex hygiene synchronized
+  useEffect(() => {
+    syncDocumentMetadata({
+      activeTab,
+      locale,
+      isViewingExternalRaffle,
+    });
+  }, [activeTab, locale, isViewingExternalRaffle]);
 
   // Synchronous refs for concurrency, hydration barrier & persistence guards
   const isViewingExternalRef = useRef<boolean>(false);
@@ -2321,14 +2365,19 @@ export default function App() {
   }, [handleDrawForRaffleId]);
 
   const handleStageAction = useCallback((action: StageActionId) => {
-    if (action === 'presentation') setIsPresentationOpen(true);
-    else if (action === 'obs') setIsObsOverlayOpen(true);
-    else if (action === 'prize-queue') setIsPrizeQueueOpen(true);
-    else if (action === 'print') setIsPrintSheetOpen(true);
+    if (action === 'presentation') {
+      setModalState((prev) => openPrimaryModal(prev, { type: 'presentation' }));
+    } else if (action === 'obs') {
+      setModalState((prev) => openPrimaryModal(prev, { type: 'obs-overlay' }));
+    } else if (action === 'prize-queue') {
+      setModalState((prev) => openPrimaryModal(prev, { type: 'prize-queue' }));
+    } else if (action === 'print') {
+      setModalState((prev) => openPrimaryModal(prev, { type: 'print-sheet' }));
+    }
   }, []);
 
   const handleRequestSignOut = useCallback(() => {
-    setIsAccountOpen(true);
+    setModalState((prev) => openPrimaryModal(prev, { type: 'account' }));
     setSignOutRequestSeq((prev) => prev + 1);
   }, []);
 
@@ -2342,29 +2391,33 @@ export default function App() {
     }, 60);
   }, []);
 
-  // Stable UI & workspace callbacks
+  // Stable UI & workspace callbacks routed through centralized modal orchestrator
   const handleOpenCreateWorkspace = useCallback(() => {
-    setWorkspaceModalState({ isOpen: true, mode: 'create', target: null });
+    setModalState((prev) =>
+      openPrimaryModal(prev, { type: 'workspace', mode: 'create', target: null })
+    );
   }, []);
 
   const handleOpenEditWorkspace = useCallback((raffle: RaffleWorkspace) => {
-    setWorkspaceModalState({ isOpen: true, mode: 'edit', target: raffle });
+    setModalState((prev) =>
+      openPrimaryModal(prev, { type: 'workspace', mode: 'edit', target: raffle })
+    );
   }, []);
 
   const handleOpenPresentation = useCallback(() => {
-    setIsPresentationOpen(true);
+    setModalState((prev) => openPrimaryModal(prev, { type: 'presentation' }));
   }, []);
 
   const handleOpenObs = useCallback(() => {
-    setIsObsOverlayOpen(true);
+    setModalState((prev) => openPrimaryModal(prev, { type: 'obs-overlay' }));
   }, []);
 
   const handleOpenSettings = useCallback(() => {
-    setIsSettingsModalOpen(true);
+    setModalState((prev) => openPrimaryModal(prev, { type: 'settings' }));
   }, []);
 
   const handleOpenPrizeConfig = useCallback(() => {
-    setIsPrizeModalOpen(true);
+    setModalState((prev) => openPrimaryModal(prev, { type: 'prize-config' }));
   }, []);
 
   const handleOpenHistoryTab = useCallback(() => {
@@ -2379,30 +2432,45 @@ export default function App() {
   );
 
   const handleOpenBattleRoyale = useCallback(() => {
-    setIsBattleRoyaleOpen(true);
+    setModalState((prev) => openPrimaryModal(prev, { type: 'battle-royale' }));
   }, []);
 
   const handleOpenVictoryCardForActive = useCallback(
     (w: Winner) => {
-      setSelectedWinnerForCard({ winner: w, raffleId: activeRaffle.id });
+      setModalState((prev) =>
+        openPrimaryModal(prev, { type: 'victory-card', winner: w, raffleId: activeRaffle.id })
+      );
     },
     [activeRaffle.id]
   );
 
   const handleOpenAccount = useCallback(() => {
-    setIsAccountOpen(true);
+    setModalState((prev) => openContextualSubmodal(prev, { type: 'account' }));
   }, []);
 
   const handleOpenFinder = useCallback(() => {
-    setIsFinderOpen(true);
+    setModalState((prev) => openPrimaryModal(prev, { type: 'finder' }));
   }, []);
 
+  const handleOpenFinderShortcut = useCallback(() => {
+    setModalState((prev) => {
+      const blockingDraw = showDrawOverlay && !isStageFullscreenOpenRef.current;
+      if (!canTriggerShortcutModal(prev, 'finder', blockingDraw)) {
+        return prev;
+      }
+      if (prev.primary?.type === 'finder') {
+        return closeModalByType(prev, 'finder');
+      }
+      return openPrimaryModal(prev, { type: 'finder' });
+    });
+  }, [showDrawOverlay]);
+
   const handleOpenMobileDrawer = useCallback(() => {
-    setIsMobileDrawerOpen(true);
+    setModalState((prev) => openMobileDrawerSafe(prev));
   }, []);
 
   const handleCloseMobileDrawer = useCallback(() => {
-    setIsMobileDrawerOpen(false);
+    setModalState((prev) => (prev.mobileDrawerOpen ? { ...prev, mobileDrawerOpen: false } : prev));
   }, []);
 
   const handleToggleSidebarCollapsed = useCallback(() => {
@@ -2410,11 +2478,15 @@ export default function App() {
   }, []);
 
   const handleOpenMonteCarlo = useCallback(() => {
-    setIsMonteCarloOpen(true);
+    setModalState((prev) => openPrimaryModal(prev, { type: 'monte-carlo' }));
   }, []);
 
   const handleOpenPrizeQueue = useCallback(() => {
-    setIsPrizeQueueOpen(true);
+    setModalState((prev) => openPrimaryModal(prev, { type: 'prize-queue' }));
+  }, []);
+
+  const handleOpenLegalModal = useCallback((tab: LegalTabId) => {
+    setModalState((prev) => openContextualSubmodal(prev, { type: 'legal', tab }));
   }, []);
 
   const handleRestoreState = useCallback(
@@ -2445,11 +2517,15 @@ export default function App() {
   );
 
   const handleOpenVictoryCardByRaffle = useCallback((raffleId: string, winner: Winner) => {
-    setSelectedWinnerForCard({ winner, raffleId });
+    setModalState((prev) =>
+      openPrimaryModal(prev, { type: 'victory-card', winner, raffleId })
+    );
   }, []);
 
   const handleOpenCertificateByRaffle = useCallback((raffleId: string, winner: Winner) => {
-    setSelectedWinnerForCertificate({ winner, raffleId });
+    setModalState((prev) =>
+      openPrimaryModal(prev, { type: 'certificate', winner, raffleId })
+    );
   }, []);
 
   // Per-room incremental memoized computeRaffle summary map (skips inactive unchanged rooms & draw animation ticks)
@@ -2518,14 +2594,18 @@ export default function App() {
 
   const handleOpenCertificateForActive = useCallback(
     (winner: Winner) => {
-      setSelectedWinnerForCertificate({ winner, raffleId: activeRaffle.id });
+      setModalState((prev) =>
+        openPrimaryModal(prev, { type: 'certificate', winner, raffleId: activeRaffle.id })
+      );
     },
     [activeRaffle.id]
   );
 
   const handleOpenLatestCertificate = useCallback(() => {
     if (latestWinner) {
-      setSelectedWinnerForCertificate({ winner: latestWinner, raffleId: activeRaffle.id });
+      setModalState((prev) =>
+        openPrimaryModal(prev, { type: 'certificate', winner: latestWinner, raffleId: activeRaffle.id })
+      );
     } else {
       setActiveTab('history');
     }
@@ -2550,7 +2630,9 @@ export default function App() {
       stopWinnerConfetti();
       setShowDrawOverlay(false);
       setCelebrationWinner(null);
-      setSelectedWinnerForCard({ winner, raffleId: activeRaffleIdRef.current });
+      setModalState((prev) =>
+        openPrimaryModal(prev, { type: 'victory-card', winner, raffleId: activeRaffleIdRef.current })
+      );
     },
     [cancelSequentialTransition]
   );
@@ -2561,7 +2643,9 @@ export default function App() {
       stopWinnerConfetti();
       setShowDrawOverlay(false);
       setCelebrationWinner(null);
-      setSelectedWinnerForCertificate({ winner, raffleId: activeRaffleIdRef.current });
+      setModalState((prev) =>
+        openPrimaryModal(prev, { type: 'certificate', winner, raffleId: activeRaffleIdRef.current })
+      );
     },
     [cancelSequentialTransition]
   );
@@ -2569,8 +2653,24 @@ export default function App() {
   const isDrawOverlayVisible =
     showDrawOverlay && !isPresentationOpen && !isObsOverlayOpen && !isBattleRoyaleOpen;
 
+  const isSpotlightTourActive = isOnboardingOpen && onboardingState.currentStage === 4;
+  const isAnyModalBlocking =
+    !isSpotlightTourActive && hasActiveModalOverlay(modalState, isDrawOverlayVisible);
+
+  const appShellRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const shell = appShellRef.current as (HTMLDivElement & { inert?: boolean }) | null;
+    if (!shell) return;
+    shell.inert = isAnyModalBlocking;
+  }, [isAnyModalBlocking]);
+
   return (
-    <div className="min-h-[100dvh] gio-ambient-canvas text-gio-text-primary flex flex-col xl:flex-row font-sans">
+    <>
+    <div
+      ref={appShellRef}
+      aria-hidden={isAnyModalBlocking || undefined}
+      className="min-h-[100dvh] gio-ambient-canvas text-gio-text-primary flex flex-col xl:flex-row font-sans"
+    >
       {/* Mobile (< 768px — Image 1) & Tablet (768px..1279px — Image 3) Full-Width Sticky Header */}
       <Topbar
         variant="mobile-tablet"
@@ -2582,6 +2682,7 @@ export default function App() {
         onToggleSound={handleToggleSound}
         onOpenPresentation={handleOpenPresentation}
         onOpenRaffleFinder={handleOpenFinder}
+        onOpenRaffleFinderShortcut={handleOpenFinderShortcut}
         onOpenMobileDrawer={handleOpenMobileDrawer}
         isMobileDrawerOpen={isMobileDrawerOpen}
         currentUser={currentUser}
@@ -2641,6 +2742,7 @@ export default function App() {
             onToggleSound={handleToggleSound}
             onOpenPresentation={handleOpenPresentation}
             onOpenRaffleFinder={handleOpenFinder}
+            onOpenRaffleFinderShortcut={handleOpenFinderShortcut}
             onOpenMobileDrawer={handleOpenMobileDrawer}
             isMobileDrawerOpen={isMobileDrawerOpen}
             currentUser={currentUser}
@@ -2650,10 +2752,13 @@ export default function App() {
 
           {/* Main Content Area */}
           <main className="flex-1 max-w-[1440px] mx-auto w-full px-3 sm:px-5 lg:px-6 xl:px-7 py-4 sm:py-5 xl:py-6 pb-28 md:pb-8">
+            <h1 className="sr-only">
+              {`${t.nav.tabTitles[activeTab] || 'GIO DA SORTE'} — GIO DA SORTE`}
+            </h1>
             {activeTab === 'draw' && (
               <div className="space-y-4 sm:space-y-5">
                 {mesaViewMode === 'multi' ? (
-                  <Suspense fallback={<TabLoadingFallback />}>
+                  <Suspense fallback={<TabLoadingFallback variant="arena" />}>
                     <MultiRaffleArena
                       raffles={raffles}
                       activeRaffleId={activeRaffle.id}
@@ -2816,7 +2921,7 @@ export default function App() {
             )}
 
             {activeTab === 'search' && (
-              <Suspense fallback={<TabLoadingFallback />}>
+              <Suspense fallback={<TabLoadingFallback variant="search" />}>
                 <TicketSearch
                   computed={viewedComputed}
                   settings={viewedSettings}
@@ -2845,7 +2950,7 @@ export default function App() {
                     onOpenTutorial={handleOpenOnboardingManual}
                   />
                 )}
-                <Suspense fallback={<TabLoadingFallback />}>
+                <Suspense fallback={<TabLoadingFallback variant="stats" />}>
                   <StatsProbabilities computed={computed} settings={settings} winners={winners} />
                 </Suspense>
               </div>
@@ -2860,7 +2965,7 @@ export default function App() {
                     onOpenTutorial={handleOpenOnboardingManual}
                   />
                 )}
-                <Suspense fallback={<TabLoadingFallback />}>
+                <Suspense fallback={<TabLoadingFallback variant="history" />}>
                   <DrawHistoryTab
                     winners={winners}
                     settings={settings}
@@ -2874,7 +2979,7 @@ export default function App() {
             )}
 
             {activeTab === 'help' && (
-              <Suspense fallback={<TabLoadingFallback />}>
+              <Suspense fallback={<TabLoadingFallback variant="default" />}>
                 <HowItWorks
                   settings={settings}
                   onOpenOnboarding={handleOpenOnboardingManual}
@@ -2888,7 +2993,7 @@ export default function App() {
             )}
 
             {activeTab === 'support' && (
-              <Suspense fallback={<TabLoadingFallback />}>
+              <Suspense fallback={<TabLoadingFallback variant="default" />}>
                 <SupportTab
                   settings={settings}
                   onUpdateSettings={handleUpdateActiveSettings}
@@ -2901,25 +3006,25 @@ export default function App() {
           <footer className="border-t border-[#244482]/35 bg-[#060E24]/70 backdrop-blur-md py-4 pb-[calc(6.75rem+env(safe-area-inset-bottom))] md:pb-5 text-center text-xs text-[#9FB3D1]">
             <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-center justify-between gap-3">
               <span>GIO DA SORTE · Distribuição e sorteio proporcional com garantia criptográfica</span>
-              <nav aria-label="Links legais e transparência" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+              <nav aria-label="Links legais e transparência" className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
                 <button
                   type="button"
-                  onClick={() => setLegalModalTab('privacy')}
-                  className="py-1.5 px-1.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
+                  onClick={() => handleOpenLegalModal('privacy')}
+                  className="min-h-[44px] inline-flex items-center px-2.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
                 >
                   Privacidade
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLegalModalTab('terms')}
-                  className="py-1.5 px-1.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
+                  onClick={() => handleOpenLegalModal('terms')}
+                  className="min-h-[44px] inline-flex items-center px-2.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
                 >
                   Termos de Uso
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLegalModalTab('refund')}
-                  className="py-1.5 px-1.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
+                  onClick={() => handleOpenLegalModal('refund')}
+                  className="min-h-[44px] inline-flex items-center px-2.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
                 >
                   Reembolso
                 </button>
@@ -2929,21 +3034,21 @@ export default function App() {
                     setConsentInitialCustomize(true);
                     setIsConsentBannerOpen(true);
                   }}
-                  className="py-1.5 px-1.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center px-2.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
                 >
                   Preferências de Cookies
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLegalModalTab('corporate')}
-                  className="py-1.5 px-1.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
+                  onClick={() => handleOpenLegalModal('corporate')}
+                  className="min-h-[44px] inline-flex items-center px-2.5 rounded-md hover:text-white text-[#9FB3D1] font-medium gio-transition underline underline-offset-4 cursor-pointer"
                 >
                   Empresa &amp; Licenças
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('support')}
-                  className="py-1.5 px-1.5 rounded-md hover:text-[#7CA0FF] text-white font-semibold gio-transition inline-flex items-center gap-1 underline underline-offset-4 cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center px-2.5 rounded-md hover:text-[#00A9FF] text-white font-semibold gio-transition gap-1 underline underline-offset-4 cursor-pointer"
                 >
                   <span>Apoiar o Projeto</span>
                 </button>
@@ -2962,13 +3067,14 @@ export default function App() {
         onOpenCreate={handleOpenCreateWorkspace}
         onOpenAccount={handleOpenAccount}
       />
+    </div>
 
       {/* Global Public Raffle Finder Modal */}
       {isFinderOpen && (
         <Suspense fallback={null}>
           <RaffleFinderModal
             isOpen={isFinderOpen}
-            onClose={() => setIsFinderOpen(false)}
+            onClose={() => setModalState((prev) => closeModalByType(prev, 'finder'))}
             onSelectRaffle={handleLoadPublicRaffle}
             currentCode={viewedSettings.raffleCode}
             onResetToLocal={handleResetToLocal}
@@ -2977,13 +3083,14 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Account / Cloud Sync Modal */}
+      {/* Account / Cloud Sync Modal (z-[100] primary, or z-[110] when opened as authorized submodal of Onboarding) */}
       {isAccountOpen && (
         <Suspense fallback={null}>
           <AccountModal
             isOpen={isAccountOpen}
+            zIndexClass={isAccountSubmodal ? MODAL_Z_INDEX.submodal : MODAL_Z_INDEX.primary}
             onClose={() => {
-              setIsAccountOpen(false);
+              setModalState((prev) => closeModalByType(prev, 'account'));
               setSignOutRequestSeq(0);
             }}
             currentUser={currentUser}
@@ -2997,7 +3104,7 @@ export default function App() {
             onUpdateSettings={handleUpdateActiveSettings}
             soundEnabled={soundActive}
             onToggleSound={handleToggleSound}
-            onOpenLegalTab={(tab) => setLegalModalTab(tab)}
+            onOpenLegalTab={handleOpenLegalModal}
             onOpenCookieSettings={() => {
               setConsentInitialCustomize(true);
               setIsConsentBannerOpen(true);
@@ -3006,35 +3113,33 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Fullscreen Presentation Modal (Modo Telão) */}
-      {isPresentationOpen && (
-        <PresentationModal
-          isOpen={isPresentationOpen}
-          onClose={() => {
-            cancelSequentialTransition();
-            setIsPresentationOpen(false);
-          }}
-          computed={computed}
-          settings={settings}
-          latestWinner={winners.length > 0 ? winners[0] : null}
-          currentDisplayNumber={displayNumber}
-          isDrawing={isDrawing}
-          sequentialContext={activeSequentialContext}
-          sequentialTransition={sequentialTransition}
-          onSkipSequentialDelay={launchNextSequentialPrize}
-          onCancelSequential={cancelSequentialTransition}
-          onDraw={handleDraw}
-          soundEnabled={soundActive}
-          onToggleSound={handleToggleSound}
-        />
-      )}
+      {/* Fullscreen Presentation Modal (Modo Telão — stays mounted for 160ms exit animation) */}
+      <PresentationModal
+        isOpen={isPresentationOpen}
+        onClose={() => {
+          cancelSequentialTransition();
+          setModalState((prev) => closeModalByType(prev, 'presentation'));
+        }}
+        computed={computed}
+        settings={settings}
+        latestWinner={winners.length > 0 ? winners[0] : null}
+        currentDisplayNumber={displayNumber}
+        isDrawing={isDrawing}
+        sequentialContext={activeSequentialContext}
+        sequentialTransition={sequentialTransition}
+        onSkipSequentialDelay={launchNextSequentialPrize}
+        onCancelSequential={cancelSequentialTransition}
+        onDraw={handleDraw}
+        soundEnabled={soundActive}
+        onToggleSound={handleToggleSound}
+      />
 
       {/* Battle Royale Elimination Tournament Modal */}
       {isBattleRoyaleOpen && (
         <Suspense fallback={null}>
           <BattleRoyaleModal
             isOpen={isBattleRoyaleOpen}
-            onClose={() => setIsBattleRoyaleOpen(false)}
+            onClose={() => setModalState((prev) => closeModalByType(prev, 'battle-royale'))}
             computed={computed}
             settings={settings}
             onRecordWinner={(winner) => {
@@ -3061,7 +3166,7 @@ export default function App() {
         <Suspense fallback={null}>
           <VictoryCardModal
             isOpen={Boolean(selectedWinnerForCard)}
-            onClose={() => setSelectedWinnerForCard(null)}
+            onClose={() => setModalState((prev) => closeModalByType(prev, 'victory-card'))}
             winner={selectedWinnerForCard.winner}
             participant={selectedCardContext.participant}
             settings={selectedCardContext.cardRaffle.settings}
@@ -3075,11 +3180,17 @@ export default function App() {
         <Suspense fallback={null}>
           <WinnerCertificateModal
             isOpen={Boolean(selectedWinnerForCertificate)}
-            onClose={() => setSelectedWinnerForCertificate(null)}
+            onClose={() => setModalState((prev) => closeModalByType(prev, 'certificate'))}
             winner={selectedWinnerForCertificate.winner}
             winners={selectedCertRaffle.winners}
             onSelectWinner={(w) =>
-              setSelectedWinnerForCertificate({ winner: w, raffleId: selectedCertRaffle.id })
+              setModalState((prev) =>
+                openPrimaryModal(prev, {
+                  type: 'certificate',
+                  winner: w,
+                  raffleId: selectedCertRaffle.id,
+                })
+              )
             }
             settings={selectedCertRaffle.settings}
             raffleRoomName={selectedCertRaffle.name}
@@ -3096,7 +3207,7 @@ export default function App() {
         <Suspense fallback={null}>
           <RaffleWorkspaceModal
             isOpen={workspaceModalState.isOpen}
-            onClose={() => setWorkspaceModalState((prev) => ({ ...prev, isOpen: false }))}
+            onClose={() => setModalState((prev) => closeModalByType(prev, 'workspace'))}
             mode={workspaceModalState.mode}
             initialRaffle={workspaceModalState.target}
             activeRaffleName={activeRaffle.name}
@@ -3112,7 +3223,7 @@ export default function App() {
         <Suspense fallback={null}>
           <MonteCarloModal
             isOpen={isMonteCarloOpen}
-            onClose={() => setIsMonteCarloOpen(false)}
+            onClose={() => setModalState((prev) => closeModalByType(prev, 'monte-carlo'))}
             computed={computed}
             settings={settings}
             participants={participants}
@@ -3125,7 +3236,7 @@ export default function App() {
         <Suspense fallback={null}>
           <PrizeConfigModal
             isOpen={isPrizeModalOpen}
-            onClose={() => setIsPrizeModalOpen(false)}
+            onClose={() => setModalState((prev) => closeModalByType(prev, 'prize-config'))}
             currentPrizeName={settings.prizeName || settings.currentPrize || 'Prêmio Principal'}
             currentPrizeImage={settings.prizeImage}
             onSavePrize={(name, image) => {
@@ -3144,7 +3255,7 @@ export default function App() {
         <Suspense fallback={null}>
           <SettingsBackupModal
             isOpen={isSettingsModalOpen}
-            onClose={() => setIsSettingsModalOpen(false)}
+            onClose={() => setModalState((prev) => closeModalByType(prev, 'settings'))}
             settings={settings}
             participants={participants}
             winners={winners}
@@ -3162,7 +3273,7 @@ export default function App() {
         <Suspense fallback={null}>
           <PrizeQueueModal
             isOpen={isPrizeQueueOpen}
-            onClose={() => setIsPrizeQueueOpen(false)}
+            onClose={() => setModalState((prev) => closeModalByType(prev, 'prize-queue'))}
             settings={settings}
             winners={winners}
             onUpdateSettings={handleUpdateActiveSettings}
@@ -3180,7 +3291,7 @@ export default function App() {
             isOpen={isObsOverlayOpen}
             onClose={() => {
               cancelSequentialTransition();
-              setIsObsOverlayOpen(false);
+              setModalState((prev) => closeModalByType(prev, 'obs-overlay'));
             }}
             computed={computed}
             settings={settings}
@@ -3198,10 +3309,7 @@ export default function App() {
                   tipId="obs"
                   compact
                   onDismiss={handleDismissContextualTip}
-                  onOpenTutorial={() => {
-                    setIsObsOverlayOpen(false);
-                    handleOpenOnboardingManual();
-                  }}
+                  onOpenTutorial={handleOpenOnboardingManual}
                 />
               ) : undefined
             }
@@ -3214,7 +3322,7 @@ export default function App() {
         <Suspense fallback={null}>
           <PrintSheetModal
             isOpen={isPrintSheetOpen}
-            onClose={() => setIsPrintSheetOpen(false)}
+            onClose={() => setModalState((prev) => closeModalByType(prev, 'print-sheet'))}
             computed={computed}
             settings={settings}
           />
@@ -3248,15 +3356,16 @@ export default function App() {
         />
       )}
 
-      {/* Central Legal, Privacidade, Cookies, Reembolso e Licenças */}
+      {/* Central Legal, Privacidade, Cookies, Reembolso e Licenças (z-[110] when submodal of Account/Login) */}
       {legalModalTab !== null && (
         <Suspense fallback={null}>
           <LegalDocsModal
             isOpen={legalModalTab !== null}
-            onClose={() => setLegalModalTab(null)}
+            zIndexClass={isLegalSubmodal ? MODAL_Z_INDEX.submodal : MODAL_Z_INDEX.primary}
+            onClose={() => setModalState((prev) => closeModalByType(prev, 'legal'))}
             initialTab={legalModalTab}
             onOpenCookieSettings={() => {
-              setLegalModalTab(null);
+              setModalState((prev) => closeModalByType(prev, 'legal'));
               setConsentInitialCustomize(true);
               setIsConsentBannerOpen(true);
             }}
@@ -3291,7 +3400,7 @@ export default function App() {
             setIsConsentBannerOpen(false);
             setConsentInitialCustomize(false);
           }}
-          onOpenLegalTab={(tab) => setLegalModalTab(tab)}
+          onOpenLegalTab={handleOpenLegalModal}
           onDismissWithoutSaving={
             consentState !== null
               ? () => {
@@ -3341,6 +3450,6 @@ export default function App() {
           />
         </Suspense>
       )}
-    </div>
+    </>
   );
 }

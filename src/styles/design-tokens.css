@@ -1,17 +1,13 @@
 /**
  * GIO DA SORTE — DESIGN SYSTEM OFICIAL (FUTURISMO LUMINOSO · LIVE ENTERTAINMENT)
- * Paleta Oficial Preservada:
- * - Azul Principal:      #0131CD
- * - Azul Luminoso:       #0866F5
- * - Azul Claro:          #7CA0FF
- * - Fundo Principal:     #050D20
- * - Cards:               #0B1730
- * - Superfícies Elevadas:#12213D
- * - Verde Oficial:       #018D3E
- * - Verde Luminoso:      #20C997
- * - Verde Destaque:      #35D07F
- * - Dourado Premiação:   #F5B942 / #FCD34D
- * - Efeitos Decorativos: Ciano (#00D2FF) e Violeta (#8B5CF6) controlados
+ * Paleta Oficial Unificada:
+ * - Azul-Marinho (Fundo):  #050D20
+ * - Azul Elétrico:         #0866F5 (base estrutural #0131CD)
+ * - Ciano Oficial:         #00A9FF
+ * - Violeta Oficial:       #8B7CFF
+ * - Verde-Esmeralda:       #20C997 (base estrutural #018D3E)
+ * - Cards & Superfícies:   #0B1730 / #12213D / #172B52
+ * - Dourado Premiação:     #F5B942 / #FCD34D
  */
 
 :root {
@@ -19,30 +15,35 @@
    * 1. CORES OFICIAIS & SEMÂNTICAS
    * ======================================================================== */
 
-  /* Brand Primary — Azul Oficial (#0131CD) & Azul Luminoso (#0866F5) */
+  /* Brand Primary — Azul Oficial (#0131CD) & Azul Elétrico (#0866F5) */
+  --gio-navy: #050D20;
+  --gio-electric: #0866F5;
   --gio-primary: #0131CD;
   --gio-primary-glow: #0866F5;
   --gio-primary-hover: #0866F5;
   --gio-primary-active: #01259E;
   --gio-primary-soft: rgba(8, 102, 245, 0.16);
-  --gio-primary-border: rgba(56, 139, 255, 0.42);
+  --gio-primary-border: rgba(8, 102, 245, 0.44);
   --gio-primary-text: #7CA0FF;
 
-  /* Efeitos Luminosos Decorativos (Ciano & Violeta conforme referências) */
-  --gio-cyan: #00D2FF;
-  --gio-cyan-soft: rgba(0, 210, 255, 0.16);
-  --gio-violet: #8B5CF6;
-  --gio-violet-soft: rgba(139, 92, 246, 0.18);
+  /* Acentos Luminosos Oficiais — Ciano (#00A9FF) & Violeta (#8B7CFF) */
+  --gio-cyan: #00A9FF;
+  --gio-cyan-soft: rgba(0, 169, 255, 0.16);
+  --gio-cyan-border: rgba(0, 169, 255, 0.42);
+  --gio-violet: #8B7CFF;
+  --gio-violet-soft: rgba(139, 124, 255, 0.18);
+  --gio-violet-border: rgba(139, 124, 255, 0.44);
 
-  /* Brand Success — Verde Oficial (#018D3E) & Esmeralda Luminoso (#20C997) */
+  /* Brand Success — Verde Oficial (#018D3E) & Verde-Esmeralda (#20C997) */
+  --gio-emerald: #20C997;
   --gio-success: #018D3E;
   --gio-success-glow: #20C997;
-  --gio-success-bright: #35D07F;
+  --gio-success-bright: #20C997;
   --gio-success-hover: #02A649;
   --gio-success-active: #017031;
   --gio-success-soft: rgba(32, 201, 151, 0.15);
   --gio-success-border: rgba(32, 201, 151, 0.45);
-  --gio-success-text: #35D07F;
+  --gio-success-text: #20C997;
 
   /* Premiação — Dourado Exclusivo (Troféus, Coroas, Louros) */
   --gio-gold: #F5B942;
@@ -57,14 +58,14 @@
   --gio-surface: #0B1730;
   --gio-surface-elevated: #12213D;
   --gio-surface-interactive: #172B52;
-  --gio-glass-bg: linear-gradient(155deg, rgba(18, 33, 61, 0.84) 0%, rgba(8, 17, 38, 0.92) 100%);
-  --gio-glass-bg-strong: linear-gradient(155deg, rgba(20, 38, 72, 0.92) 0%, rgba(7, 15, 34, 0.96) 100%);
+  --gio-glass-bg: linear-gradient(155deg, rgba(18, 33, 61, 0.84) 0%, rgba(5, 13, 32, 0.94) 100%);
+  --gio-glass-bg-strong: linear-gradient(155deg, rgba(20, 38, 72, 0.92) 0%, rgba(5, 13, 32, 0.97) 100%);
 
   /* Bordas Luminosas & Divisores */
   --gio-border: rgba(65, 112, 204, 0.28);
   --gio-border-subtle: rgba(255, 255, 255, 0.08);
-  --gio-border-strong: rgba(96, 155, 255, 0.44);
-  --gio-border-focus: #38BDF8;
+  --gio-border-strong: rgba(0, 169, 255, 0.42);
+  --gio-border-focus: #00A9FF;
 
   /* Textos de Alto Contraste WCAG AA */
   --gio-text-primary: #F8FAFC;
@@ -138,15 +139,15 @@
   --gio-shadow-sm: 0 6px 20px -4px rgba(2, 6, 20, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --gio-shadow-md: 0 14px 36px -8px rgba(2, 6, 20, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.1);
   --gio-shadow-lg: 0 28px 64px -12px rgba(2, 6, 20, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --gio-shadow-primary: 0 8px 26px -4px rgba(8, 102, 245, 0.58), 0 0 18px rgba(0, 210, 255, 0.25);
+  --gio-shadow-primary: 0 8px 26px -4px rgba(8, 102, 245, 0.58), 0 0 18px rgba(0, 169, 255, 0.28);
   --gio-shadow-success: 0 8px 26px -4px rgba(1, 141, 62, 0.55), 0 0 20px rgba(32, 201, 151, 0.35);
-  --gio-shadow-violet: 0 8px 28px -4px rgba(139, 92, 246, 0.45);
+  --gio-shadow-violet: 0 8px 28px -4px rgba(139, 124, 255, 0.42);
   --gio-shadow-gold: 0 8px 24px -4px rgba(245, 185, 66, 0.35);
 
-  --gio-focus-ring: 0 0 0 2px #050D20, 0 0 0 4px #38BDF8;
+  --gio-focus-ring: 0 0 0 2px #050D20, 0 0 0 4px #00A9FF;
 
   /* ========================================================================
-   * 5. ANIMAÇÕES & TRANSIÇÕES (Design Engineering Standards)
+   * 5. ANIMAÇÕES & TRANSIÇÕES (Design Engineering Standards · GPU-first)
    * ======================================================================== */
   --gio-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --gio-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -154,33 +155,65 @@
   --gio-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
   --gio-duration-press: 120ms;
   --gio-duration-fast: 140ms;
+  --gio-duration-icon-swap: 150ms;
   --gio-duration-normal: 180ms;
+  --gio-duration-toast: 200ms;
   --gio-duration-modal: 220ms;
+  --gio-duration-expand: 240ms;
   --gio-duration-drawer: 280ms;
+  --gio-duration-reveal: 320ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --gio-duration-press: 60ms;
-    --gio-duration-fast: 80ms;
-    --gio-duration-normal: 100ms;
-    --gio-duration-modal: 110ms;
-    --gio-duration-drawer: 110ms;
+    --gio-duration-fast: 70ms;
+    --gio-duration-icon-swap: 70ms;
+    --gio-duration-normal: 90ms;
+    --gio-duration-toast: 90ms;
+    --gio-duration-modal: 100ms;
+    --gio-duration-expand: 90ms;
+    --gio-duration-drawer: 100ms;
+    --gio-duration-reveal: 90ms;
   }
 
   html {
     scroll-behavior: auto !important;
   }
 
+  /* Desabilita animações puramente decorativas e loops de atenção não essenciais */
   .animate-pulse-subtle,
   .animate-pulse,
-  .animate-bounce {
+  .animate-bounce,
+  .animate-ping,
+  .animate-gio-float,
+  .gio-skeleton-shimmer::after,
+  .gio-motion-decorative {
     animation: none !important;
   }
 
-  *,
-  *::before,
-  *::after {
-    animation-iteration-count: 1 !important;
+  /* Desabilita spins decorativos; preserva spinners funcionais em baixa velocidade para compreensão do estado */
+  .animate-spin:not([data-functional-spinner="true"]) {
+    animation: none !important;
+  }
+
+  .animate-spin[data-functional-spinner="true"],
+  [role="status"] .animate-spin,
+  [aria-busy="true"] .animate-spin {
+    animation: spin 2.4s linear infinite !important;
+  }
+
+  /* Remove deslocamento espacial em entradas de modais/popovers (preserva apenas fade funcional) */
+  .animate-gio-modal,
+  .animate-gio-popover {
+    animation-name: gio-backdrop-in !important;
+    animation-duration: var(--gio-duration-modal) !important;
+    transform: none !important;
+  }
+
+  .gio-icon-nav,
+  .gio-swap-item {
+    transition-property: opacity, color !important;
+    transition-duration: var(--gio-duration-icon-swap) !important;
   }
 }

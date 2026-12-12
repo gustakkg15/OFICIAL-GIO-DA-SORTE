@@ -1,6 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { OverlayPortal } from './ui/OverlayPortal';
-import { X, Flame, ShieldAlert, Trophy, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { useModalFocusTrap } from './ui/useModalFocusTrap';
+import { GIO_EASE, GIO_REDUCED_TRANSITION } from './ui/motion/motionTokens';
+import { X, Flame, ShieldAlert, Trophy, Play, RotateCcw, Loader2 } from 'lucide-react';
 import { ComputedRaffle, Winner, RaffleSettings } from '../types';
 import { playHeartbeat, playEliminationDrop, playWinnerFanfare } from '../utils/audio';
 import { fireWinnerConfetti, stopWinnerConfetti } from '../utils/confetti';
@@ -34,6 +37,10 @@ export const BattleRoyaleModal: React.FC<BattleRoyaleModalProps> = ({
   const battleSessionSeqRef = useRef<number>(0);
   const winnerRecordedRef = useRef<boolean>(false);
   const wasOpenRef = useRef<boolean>(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  const prefersReducedMotion = useReducedMotion();
 
   const clearEliminationTimer = () => {
     if (eliminationTimerRef.current !== null) {
@@ -79,7 +86,21 @@ export const BattleRoyaleModal: React.FC<BattleRoyaleModalProps> = ({
     };
   }, []);
 
-  if (!isOpen) return null;
+  const handleClose = () => {
+    wasOpenRef.current = false;
+    battleSessionSeqRef.current += 1;
+    clearEliminationTimer();
+    stopConfettiAnimation();
+    setIsEliminating(false);
+    onClose();
+  };
+
+  useModalFocusTrap({
+    isOpen,
+    onClose: handleClose,
+    containerRef: dialogRef,
+    closeOnEscape: true,
+  });
 
   // Group surviving tickets by participant
   const survivingParticipantsMap = new Map<string, { name: string; ticketsCount: number; numbers: number[] }>();
@@ -184,27 +205,45 @@ export const BattleRoyaleModal: React.FC<BattleRoyaleModalProps> = ({
     setIsEliminating(false);
   };
 
-  const handleClose = () => {
-    wasOpenRef.current = false;
-    battleSessionSeqRef.current += 1;
-    clearEliminationTimer();
-    stopConfettiAnimation();
-    setIsEliminating(false);
-    onClose();
-  };
-
   return (
     <OverlayPortal isOpen={isOpen}>
-      <div className="fixed inset-0 z-[100] gio-min-h-dvh bg-[#050D20]/96 backdrop-blur-xl flex flex-col justify-between p-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto animate-in fade-in duration-200">
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="battle-royale-dialog"
+            ref={dialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={descriptionId}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0, transition: { duration: 0.08 } }
+                : { opacity: 0, scale: 0.985, transition: { duration: 0.16, ease: GIO_EASE.out } }
+            }
+            transition={
+              prefersReducedMotion
+                ? GIO_REDUCED_TRANSITION
+                : { duration: 0.2, ease: GIO_EASE.out }
+            }
+            className="fixed inset-0 z-[100] gio-min-h-dvh max-h-[100dvh] bg-[#050D20]/94 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain focus:outline-none will-change-transform"
+          >
       {/* Top Header */}
       <div className="flex items-center justify-between gap-3 max-w-5xl mx-auto w-full pb-4 border-b border-gio-border">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div className="w-9 h-9 rounded-xl bg-red-600 text-white font-bold flex items-center justify-center shadow-lg shadow-red-600/30 shrink-0">
-            <Flame className="w-5 h-5" />
+            <Flame className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h2 className="font-display font-black text-base sm:text-xl text-white leading-tight truncate">Battle Royale dos Bilhetes</h2>
-            <p className="text-[11px] sm:text-xs text-gio-text-secondary truncate">Eliminatória por fases até restar o grande campeão</p>
+            <h2 id={titleId} className="font-display font-black text-base sm:text-xl text-white leading-tight truncate">
+              Battle Royale dos Bilhetes
+            </h2>
+            <p id={descriptionId} className="text-[11px] sm:text-xs text-gio-text-secondary truncate">
+              Eliminatória por fases até restar o grande campeão
+            </p>
           </div>
         </div>
 
@@ -255,7 +294,16 @@ export const BattleRoyaleModal: React.FC<BattleRoyaleModalProps> = ({
 
         {/* Champion Reveal Card */}
         {champion ? (
-          <div className="bg-gradient-to-br from-amber-400 via-yellow-400 to-amber-500 text-slate-950 rounded-2xl p-5 sm:p-10 text-center shadow-2xl max-w-xl w-full mx-auto space-y-3.5 sm:space-y-4 ring-4 ring-amber-300 overflow-hidden animate-in zoom-in-95 duration-300">
+          <motion.div
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+            transition={
+              prefersReducedMotion
+                ? GIO_REDUCED_TRANSITION
+                : { duration: 0.24, ease: GIO_EASE.out }
+            }
+            className="bg-gradient-to-br from-amber-400 via-yellow-400 to-amber-500 text-slate-950 rounded-2xl p-5 sm:p-10 text-center shadow-2xl max-w-xl w-full mx-auto space-y-3.5 sm:space-y-4 ring-4 ring-amber-300 overflow-hidden"
+          >
             <Trophy className="w-14 h-14 sm:w-16 sm:h-16 mx-auto text-slate-950 fill-amber-300 drop-shadow-md" />
             <div className="text-xs font-black uppercase tracking-widest text-amber-950">Vencedor Supremo</div>
             <div className="text-2xl sm:text-4xl md:text-5xl font-display font-black text-slate-950 tracking-tight [overflow-wrap:anywhere] leading-tight">
@@ -267,7 +315,7 @@ export const BattleRoyaleModal: React.FC<BattleRoyaleModalProps> = ({
             <p className="text-xs font-bold text-amber-950/80">
               Sobreviveu a todas as etapas eliminatórias do Battle Royale!
             </p>
-          </div>
+          </motion.div>
         ) : (
           /* Surviving Contenders Grid */
           <div className="space-y-4">
@@ -321,12 +369,16 @@ export const BattleRoyaleModal: React.FC<BattleRoyaleModalProps> = ({
             >
               {isEliminating ? (
                 <>
-                  <Sparkles className="w-5 h-5 animate-spin shrink-0" />
+                  <Loader2
+                    data-functional-spinner="true"
+                    className="w-5 h-5 animate-spin shrink-0"
+                    aria-hidden="true"
+                  />
                   <span>Eliminando concorrentes...</span>
                 </>
               ) : (
                 <>
-                  <Play className="w-5 h-5 fill-white shrink-0" />
+                  <Play className="w-5 h-5 fill-white shrink-0" aria-hidden="true" />
                   <span>
                     {survivorsList.length === 2 ? 'REVELAR O CAMPEÃO' : `EXECUTAR CORTE DA FASE ${roundNumber}`}
                   </span>
@@ -341,7 +393,9 @@ export const BattleRoyaleModal: React.FC<BattleRoyaleModalProps> = ({
       <div className="text-center text-xs text-[#9FB3D1]">
         Cada bilhete concorre igualmente. Quem possui mais moedas tem mais bilhetes e maior chance de sobreviver!
       </div>
-      </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </OverlayPortal>
   );
 };

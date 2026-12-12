@@ -41,7 +41,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
     <aside
       role="region"
       aria-label="Preferências de Privacidade e Armazenamento Local"
-      className="fixed bottom-4 left-4 right-4 md:left-auto md:right-6 md:max-w-xl z-[95] rounded-2xl border border-[#3875E0]/55 bg-[#071128]/96 backdrop-blur-xl shadow-[0_20px_50px_rgba(2,6,20,0.88)] p-4 sm:p-5 text-xs text-gio-text-secondary animate-gio-modal"
+      className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 left-3 right-3 md:left-auto md:right-6 md:max-w-xl z-[95] rounded-2xl border border-[#0866F5]/45 bg-[#050D20]/96 backdrop-blur-xl shadow-[0_20px_50px_rgba(2,6,20,0.88)] p-4 sm:p-5 text-xs text-gio-text-secondary animate-gio-modal"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5 min-w-0">
@@ -73,7 +73,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
             type="button"
             onClick={onDismissWithoutSaving}
             aria-label="Fechar preferências de privacidade"
-            className="min-w-[36px] min-h-[36px] rounded-xl text-gio-text-muted hover:text-white hover:bg-white/[0.06] flex items-center justify-center shrink-0 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] rounded-xl text-gio-text-muted hover:text-white hover:bg-white/[0.08] flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -128,7 +128,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
         <button
           type="button"
           onClick={onRejectOptional}
-          className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-gio-text-primary font-bold text-xs cursor-pointer gio-transition"
+          className="min-h-[44px] px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-gio-text-primary font-bold text-xs cursor-pointer gio-transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
         >
           Apenas essenciais
         </button>
@@ -137,7 +137,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
           <button
             type="button"
             onClick={() => setShowCustomize(true)}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[#93B4FF] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer gio-transition"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[#00A9FF] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer gio-transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Personalizar</span>
@@ -146,7 +146,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
           <button
             type="button"
             onClick={() => onSaveCustom({ preferences: preferencesOpt, historyCache: historyOpt })}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#0131CD] hover:bg-[#0866F5] text-white font-bold text-xs cursor-pointer gio-transition"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0866F5] hover:bg-[#0131CD] text-white font-bold text-xs cursor-pointer gio-transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
           >
             Salvar escolha
           </button>
@@ -155,7 +155,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
         <button
           type="button"
           onClick={onAcceptAll}
-          className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#018D3E] hover:bg-[#02A649] text-white font-bold text-xs cursor-pointer gio-transition"
+          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#20C997] hover:bg-[#19B586] text-[#050D20] font-extrabold text-xs cursor-pointer gio-transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
         >
           Aceitar tudo
         </button>

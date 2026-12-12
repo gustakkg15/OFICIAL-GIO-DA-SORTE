@@ -2,19 +2,22 @@
 @import "./styles/design-tokens.css";
 
 @theme {
+  --color-gio-navy: #050D20;
+  --color-gio-electric: #0866F5;
   --color-gio-primary: #0131CD;
   --color-gio-primary-glow: #0866F5;
   --color-gio-primary-hover: #0866F5;
   --color-gio-primary-active: #01259E;
   --color-gio-primary-text: #7CA0FF;
-  --color-gio-cyan: #00D2FF;
-  --color-gio-violet: #8B5CF6;
+  --color-gio-cyan: #00A9FF;
+  --color-gio-violet: #8B7CFF;
+  --color-gio-emerald: #20C997;
   --color-gio-success: #018D3E;
   --color-gio-success-glow: #20C997;
-  --color-gio-success-bright: #35D07F;
+  --color-gio-success-bright: #20C997;
   --color-gio-success-hover: #02A649;
   --color-gio-success-active: #017031;
-  --color-gio-success-text: #35D07F;
+  --color-gio-success-text: #20C997;
   --color-gio-gold: #F5B942;
   --color-gio-gold-bright: #FCD34D;
   --color-gio-white: #FFFFFF;
@@ -25,7 +28,7 @@
   --color-gio-surface-interactive: #172B52;
   --color-gio-surface-modal: #0B1730;
   --color-gio-border: rgba(65, 112, 204, 0.28);
-  --color-gio-border-strong: rgba(96, 155, 255, 0.44);
+  --color-gio-border-strong: rgba(0, 169, 255, 0.42);
   --color-gio-text-primary: #F8FAFC;
   --color-gio-text-secondary: #9FB3D1;
   --color-gio-text-muted: #859BC0;
@@ -41,14 +44,16 @@
   html {
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
-    overscroll-behavior: none;
+    overscroll-behavior-x: none;
+    overscroll-behavior-y: auto;
   }
 
   html,
   body {
     overflow-x: clip;
-    background-color: #050D20;
-    overscroll-behavior: none;
+    background-color: var(--gio-bg);
+    overscroll-behavior-x: none;
+    overscroll-behavior-y: auto;
   }
 
   body {
@@ -99,7 +104,7 @@
 
   input,
   textarea {
-    caret-color: #38BDF8;
+    caret-color: var(--gio-cyan);
   }
 
   a,
@@ -133,11 +138,11 @@
  * ============================================================================ */
 
 .gio-ambient-canvas {
-  background-color: #050D20;
+  background-color: var(--gio-bg);
   background-image:
-    radial-gradient(ellipse 46% 36% at 0% 10%, rgba(0, 178, 255, 0.22) 0%, rgba(8, 102, 245, 0.08) 45%, transparent 75%),
-    radial-gradient(ellipse 42% 38% at 100% 14%, rgba(139, 92, 246, 0.2) 0%, rgba(1, 49, 205, 0.1) 48%, transparent 76%),
-    radial-gradient(ellipse 38% 32% at 6% 88%, rgba(0, 198, 255, 0.16) 0%, rgba(32, 201, 151, 0.07) 48%, transparent 74%),
+    radial-gradient(ellipse 46% 36% at 0% 10%, rgba(0, 169, 255, 0.2) 0%, rgba(8, 102, 245, 0.08) 45%, transparent 75%),
+    radial-gradient(ellipse 42% 38% at 100% 14%, rgba(139, 124, 255, 0.2) 0%, rgba(8, 102, 245, 0.1) 48%, transparent 76%),
+    radial-gradient(ellipse 38% 32% at 6% 88%, rgba(0, 169, 255, 0.15) 0%, rgba(32, 201, 151, 0.07) 48%, transparent 74%),
     radial-gradient(ellipse 42% 34% at 96% 92%, rgba(32, 201, 151, 0.16) 0%, rgba(8, 102, 245, 0.08) 46%, transparent 74%),
     linear-gradient(180deg, #061026 0%, #050D20 50%, #040919 100%);
 }
@@ -179,10 +184,10 @@
   background: linear-gradient(155deg, rgba(28, 26, 72, 0.9) 0%, rgba(9, 16, 40, 0.95) 100%);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(152, 105, 255, 0.46);
+  border: 1px solid rgba(139, 124, 255, 0.46);
   box-shadow:
     0 12px 30px -8px rgba(2, 6, 20, 0.78),
-    0 0 26px -8px rgba(139, 92, 246, 0.32),
+    0 0 26px -8px rgba(139, 124, 255, 0.32),
     inset 0 1px 0 rgba(216, 180, 254, 0.18);
 }
 
@@ -215,36 +220,36 @@
 
 .gio-hero-banner {
   background:
-    radial-gradient(ellipse 65% 85% at 88% 50%, rgba(139, 92, 246, 0.34) 0%, rgba(8, 102, 245, 0.18) 42%, transparent 72%),
+    radial-gradient(ellipse 65% 85% at 88% 50%, rgba(139, 124, 255, 0.32) 0%, rgba(8, 102, 245, 0.18) 42%, transparent 72%),
     radial-gradient(ellipse 48% 60% at 62% 85%, rgba(32, 201, 151, 0.26) 0%, transparent 65%),
     linear-gradient(125deg, rgba(16, 44, 106, 0.92) 0%, rgba(8, 22, 56, 0.96) 52%, rgba(20, 22, 68, 0.94) 100%);
   border: 1px solid rgba(112, 168, 255, 0.48);
   box-shadow:
     0 18px 44px -14px rgba(1, 49, 205, 0.45),
-    0 0 36px -12px rgba(139, 92, 246, 0.32),
+    0 0 36px -12px rgba(139, 124, 255, 0.32),
     inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .gio-stage-showcase {
   background:
-    radial-gradient(ellipse 75% 42% at 50% 94%, rgba(0, 195, 255, 0.32) 0%, rgba(8, 102, 245, 0.14) 50%, transparent 74%),
+    radial-gradient(ellipse 75% 42% at 50% 94%, rgba(0, 169, 255, 0.3) 0%, rgba(8, 102, 245, 0.14) 50%, transparent 74%),
     radial-gradient(ellipse 55% 45% at 8% 58%, rgba(245, 185, 66, 0.16) 0%, transparent 65%),
-    radial-gradient(ellipse 55% 45% at 92% 58%, rgba(139, 92, 246, 0.24) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 45% at 92% 58%, rgba(139, 124, 255, 0.24) 0%, transparent 65%),
     linear-gradient(165deg, rgba(16, 36, 86, 0.94) 0%, rgba(8, 18, 46, 0.97) 55%, rgba(6, 15, 38, 0.98) 100%);
   border: 1px solid rgba(92, 156, 255, 0.48);
   box-shadow:
     0 20px 50px -14px rgba(1, 49, 205, 0.5),
-    0 0 34px -10px rgba(0, 195, 255, 0.28),
+    0 0 34px -10px rgba(0, 169, 255, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 /* Luminous Action Buttons — Hover gated for fine pointers; instant tactile press for all inputs */
 .gio-btn-hero-cta {
-  background: linear-gradient(95deg, #00B4FF 0%, #0866F5 46%, #4F46E5 78%, #A855F7 100%);
+  background: linear-gradient(95deg, #00A9FF 0%, #0866F5 52%, #8B7CFF 100%);
   border: 1px solid rgba(255, 255, 255, 0.34);
   box-shadow:
     0 10px 28px -4px rgba(8, 102, 245, 0.65),
-    0 0 24px -2px rgba(139, 92, 246, 0.42),
+    0 0 24px -2px rgba(139, 124, 255, 0.4),
     inset 0 1px 1px rgba(255, 255, 255, 0.42);
 }
 
@@ -258,20 +263,20 @@
 }
 
 .gio-btn-nav-active {
-  background: linear-gradient(95deg, #00B4FF 0%, #0866F5 52%, #0131CD 100%);
+  background: linear-gradient(95deg, #00A9FF 0%, #0866F5 54%, #0131CD 100%);
   border: 1px solid rgba(186, 230, 253, 0.45);
   box-shadow:
     0 8px 24px -4px rgba(8, 102, 245, 0.68),
-    0 0 18px rgba(0, 180, 255, 0.35),
+    0 0 18px rgba(0, 169, 255, 0.35),
     inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
 .gio-btn-luminous {
-  background: linear-gradient(95deg, #0131CD 0%, #0866F5 54%, #2563EB 100%);
+  background: linear-gradient(95deg, #0131CD 0%, #0866F5 56%, #00A9FF 100%);
   border: 1px solid rgba(147, 197, 253, 0.5);
   box-shadow:
     0 10px 26px -6px rgba(8, 102, 245, 0.65),
-    0 0 22px -4px rgba(0, 210, 255, 0.32),
+    0 0 22px -4px rgba(0, 169, 255, 0.32),
     inset 0 1px 1px rgba(255, 255, 255, 0.38);
 }
 
@@ -296,7 +301,7 @@
     filter: brightness(1.07);
     box-shadow:
       0 12px 32px -4px rgba(8, 102, 245, 0.78),
-      0 0 30px rgba(0, 210, 255, 0.45),
+      0 0 30px rgba(0, 169, 255, 0.45),
       inset 0 1px 1px rgba(255, 255, 255, 0.5);
   }
 
@@ -304,7 +309,7 @@
     filter: brightness(1.07);
     box-shadow:
       0 12px 34px -4px rgba(1, 141, 62, 0.8),
-      0 0 32px rgba(53, 208, 127, 0.55),
+      0 0 32px rgba(32, 201, 151, 0.55),
       inset 0 1px 1px rgba(255, 255, 255, 0.46);
   }
 
@@ -312,7 +317,7 @@
     filter: brightness(1.07);
     box-shadow:
       0 12px 30px -4px rgba(8, 102, 245, 0.8),
-      0 0 28px rgba(0, 210, 255, 0.44),
+      0 0 28px rgba(0, 169, 255, 0.44),
       inset 0 1px 1px rgba(255, 255, 255, 0.48);
   }
 
@@ -320,7 +325,7 @@
     filter: brightness(1.07);
     box-shadow:
       0 12px 32px -4px rgba(1, 141, 62, 0.8),
-      0 0 30px rgba(53, 208, 127, 0.54),
+      0 0 30px rgba(32, 201, 151, 0.54),
       inset 0 1px 1px rgba(255, 255, 255, 0.46);
   }
 }
@@ -354,11 +359,11 @@
   background: linear-gradient(155deg, rgba(28, 26, 72, 0.9) 0%, rgba(9, 16, 40, 0.95) 100%);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(152, 105, 255, 0.46);
+  border: 1px solid rgba(139, 124, 255, 0.46);
   border-radius: 24px;
   box-shadow:
     0 12px 30px -8px rgba(2, 6, 20, 0.78),
-    0 0 24px -8px rgba(139, 92, 246, 0.3),
+    0 0 24px -8px rgba(139, 124, 255, 0.3),
     inset 0 1px 0 rgba(216, 180, 254, 0.18);
 }
 
@@ -407,12 +412,12 @@
 
 /* Stage, Fullscreen Presentation & Ticket Surfaces */
 .gio-arena-canvas {
-  background-color: #040A1A;
+  background-color: var(--gio-bg);
   background-image:
     radial-gradient(ellipse 56% 42% at 50% 8%, rgba(8, 102, 245, 0.28) 0%, transparent 70%),
-    radial-gradient(ellipse 46% 36% at 12% 88%, rgba(0, 210, 255, 0.16) 0%, transparent 70%),
+    radial-gradient(ellipse 46% 36% at 12% 88%, rgba(0, 169, 255, 0.16) 0%, transparent 70%),
     radial-gradient(ellipse 46% 36% at 88% 88%, rgba(32, 201, 151, 0.16) 0%, transparent 70%),
-    linear-gradient(180deg, #06112B 0%, #040A1A 58%, #030712 100%);
+    linear-gradient(180deg, #06112B 0%, #050D20 58%, #030712 100%);
 }
 
 .gio-stage-arena {
@@ -427,7 +432,7 @@
   background:
     radial-gradient(ellipse 70% 50% at 50% 0%, rgba(32, 201, 151, 0.24) 0%, transparent 70%),
     linear-gradient(165deg, rgba(13, 38, 62, 0.95) 0%, rgba(6, 18, 38, 0.98) 100%);
-  border: 1px solid rgba(53, 208, 127, 0.56);
+  border: 1px solid rgba(32, 201, 151, 0.56);
   box-shadow:
     0 20px 52px -12px rgba(1, 141, 62, 0.48),
     0 0 34px -8px rgba(32, 201, 151, 0.34),
@@ -435,11 +440,11 @@
 }
 
 .gio-ticket-capsule {
-  background: linear-gradient(135deg, #0131CD 0%, #0866F5 55%, #00B4FF 100%);
+  background: linear-gradient(135deg, #0131CD 0%, #0866F5 55%, #00A9FF 100%);
   border: 1px solid rgba(186, 230, 253, 0.55);
   box-shadow:
     0 12px 32px -6px rgba(8, 102, 245, 0.65),
-    0 0 24px rgba(0, 180, 255, 0.35),
+    0 0 24px rgba(0, 169, 255, 0.35),
     inset 0 1px 1px rgba(255, 255, 255, 0.42);
 }
 
@@ -453,7 +458,7 @@
 }
 
 .gio-gradient-drawing-bar {
-  background: linear-gradient(90deg, #00D2FF 0%, #0866F5 50%, #35D07F 100%);
+  background: linear-gradient(90deg, #00A9FF 0%, #0866F5 50%, #20C997 100%);
 }
 
 .gio-gradient-modal-header {
@@ -532,7 +537,52 @@
 }
 
 .gio-swap-item {
-  transition: transform 160ms var(--gio-ease-out), opacity 160ms ease;
+  transition: transform var(--gio-duration-icon-swap) var(--gio-ease-out),
+    opacity var(--gio-duration-icon-swap) ease;
+}
+
+/* Scroll containment & large list optimization (GPU/compositor safe) */
+.gio-scroll-contain {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.gio-list-virtualized {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}
+
+/* GPU-only skeleton shimmer (transform only — zero background-position repaint) */
+@keyframes gio-shimmer-slide {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.gio-skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(18, 33, 61, 0.72);
+}
+
+.gio-skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translate3d(-100%, 0, 0);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 169, 255, 0.1) 45%,
+    rgba(139, 124, 255, 0.12) 55%,
+    transparent 100%
+  );
+  animation: gio-shimmer-slide 1.5s var(--gio-ease-standard) infinite;
+  will-change: transform;
+  pointer-events: none;
 }
 
 /* Transições utilitárias (sem box-shadow/filter/layout para manter frame budget de 60/120Hz) */

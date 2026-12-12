@@ -1,0 +1,31 @@
+# GIO DA SORTE
+
+> Plataforma web gratuita para sorteios ao vivo proporcionais por moedas, presentes e bilhetes da sorte, criada para hosts de TikTok LIVE, streamers e organizadores de eventos digitais.
+
+- Site oficial: https://giodasorte.com.br/
+- Sitemap: https://giodasorte.com.br/sitemap.xml
+- Idiomas suportados: Português (pt-BR), Inglês (en-US), Espanhol (es-ES)
+- Acesso: Aplicativo web progressivo (PWA) compatível com computador, tablet e celular
+
+## O que o GIO DA SORTE faz
+
+O GIO DA SORTE calcula automaticamente a quantidade proporcional de bilhetes de cada participante com base em moedas ou presentes enviados em transmissões ao vivo, realiza sorteios auditáveis em tempo real e oferece recursos visuais prontos para transmissão.
+
+## Recursos principais
+
+- **Sorteio proporcional por moedas e presentes**: converte moedas recebidas em bilhetes da sorte sequenciais e calcula probabilidades em tempo real.
+- **Globo, roleta e modos de apresentação**: animações ao vivo, Modo Telão em tela cheia, Modo Batalha e OBS Overlay transparente para transmissões no TikTok LIVE, Twitch e YouTube.
+- **Múltiplos sorteios (Arena Multi-Sorteio)**: gerencie e sorteie diversas mesas e prêmios simultaneamente.
+- **Auditoria criptográfica**: geração de números aleatórios com CSPRNG (`crypto.getRandomValues`) e hash SHA-256 da lista de participantes para verificação de integridade.
+- **Consulta pública de bilhetes**: participantes podem consultar seus números usando o código do sorteio sem expor dados privados do organizador.
+- **Certificados e cartões de vitória**: geração de certificado oficial em PDF e cartões visuais prontos para compartilhamento em redes sociais.
+- **Sincronização opcional em nuvem**: funcionamento imediato no navegador (modo local) com backup opcional via conta Google.
+
+## Privacidade e segurança
+
+- Dados privados de organizadores e endpoints `/api/` não são indexados por mecanismos de busca.
+- Consultas públicas por código exibem apenas resumos sanitizados e códigos de verificação.
+
+## Páginas canônicas
+
+- [Aplicativo principal GIO DA SORTE](https://giodasorte.com.br/): mesa de sorteio ao vivo, calculadora de bilhetes, estatísticas, consulta pública e histórico auditável.

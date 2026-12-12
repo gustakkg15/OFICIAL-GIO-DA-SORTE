@@ -14,6 +14,7 @@ import {
 import { AppTabId, TAB_META } from './navConfig';
 import { GioLogo } from '../ui/GioLogo';
 import { LanguageSelector } from '../ui/LanguageSelector';
+import { MaskedRevealImage } from '../ui/motion';
 import { usePWAInstall } from '../../utils/usePWAInstall';
 import { useLanguage } from '../../i18n/LanguageContext';
 
@@ -26,6 +27,7 @@ export interface TopbarProps {
   onToggleSound: () => void;
   onOpenPresentation: () => void;
   onOpenRaffleFinder: () => void;
+  onOpenRaffleFinderShortcut?: () => void;
   onOpenMobileDrawer: () => void;
   isMobileDrawerOpen: boolean;
   currentUser: FirebaseUser | null;
@@ -41,6 +43,7 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
   soundEnabled,
   onToggleSound,
   onOpenRaffleFinder,
+  onOpenRaffleFinderShortcut,
   onOpenMobileDrawer,
   isMobileDrawerOpen,
   currentUser,
@@ -71,15 +74,17 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
   const localizedTabTitle = tabTitleMap[activeTab] || meta.title;
 
   useEffect(() => {
+    // Register global Cmd/Ctrl+K shortcut once (desktop instance is always mounted in App)
+    if (variant !== 'desktop') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        onOpenRaffleFinder();
+        (onOpenRaffleFinderShortcut ?? onOpenRaffleFinder)();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onOpenRaffleFinder]);
+  }, [variant, onOpenRaffleFinder, onOpenRaffleFinderShortcut]);
 
   // =========================================================================
   // 1. MOBILE (< 768px) & TABLET (768px..1279px) TOPBAR
@@ -88,7 +93,7 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
     return (
       <header className="xl:hidden sticky top-0 z-40 pt-[env(safe-area-inset-top)] bg-gio-bg/95 backdrop-blur-sm border-b border-white/[0.08] shrink-0">
         <div className="h-16 px-3 sm:px-5 flex items-center justify-between gap-2">
-          <h1 className="sr-only">{localizedTabTitle}</h1>
+          <span className="sr-only">{localizedTabTitle}</span>
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             <button
@@ -103,7 +108,7 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
               }}
               aria-expanded={isMobileDrawerOpen}
               aria-label={t.nav.expandSidebar}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-gio-surface hover:bg-gio-surface-elevated border border-white/[0.1] text-gio-text-primary flex items-center justify-center active:scale-[0.96] gio-transition cursor-pointer shrink-0"
+              className="min-w-[44px] min-h-[44px] rounded-xl bg-gio-surface hover:bg-gio-surface-elevated border border-white/[0.1] text-gio-text-primary flex items-center justify-center active:scale-[0.96] gio-transition cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
             >
               <Menu className="w-[18px] h-[18px]" aria-hidden="true" />
             </button>
@@ -123,7 +128,7 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
                 type="button"
                 onClick={() => install()}
                 aria-label={t.common.install}
-                className="hidden sm:inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg gio-btn-emerald-cta text-white text-xs font-semibold cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl gio-btn-emerald-cta text-white text-xs font-semibold cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t.common.install}</span>
@@ -138,7 +143,7 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
               type="button"
               onClick={onOpenRaffleFinder}
               aria-label={t.common.searchAria}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-gio-surface hover:bg-gio-surface-elevated border border-white/[0.1] text-gio-text-secondary hover:text-gio-text-primary active:scale-[0.96] flex items-center justify-center gio-transition cursor-pointer shrink-0"
+              className="min-w-[44px] min-h-[44px] rounded-xl bg-gio-surface hover:bg-gio-surface-elevated border border-white/[0.1] text-gio-text-secondary hover:text-gio-text-primary active:scale-[0.96] flex items-center justify-center gio-transition cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
             >
               <Search className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -148,10 +153,10 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
               onClick={onToggleSound}
               aria-label={soundEnabled ? t.common.soundOn : t.common.soundOff}
               title={soundEnabled ? t.common.soundOn : t.common.soundOff}
-              className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-gio-surface hover:bg-gio-surface-elevated border border-white/[0.1] text-gio-text-secondary hover:text-gio-text-primary active:scale-[0.96] flex items-center justify-center gio-transition cursor-pointer shrink-0"
+              className="relative min-w-[44px] min-h-[44px] rounded-xl bg-gio-surface hover:bg-gio-surface-elevated border border-white/[0.1] text-gio-text-secondary hover:text-gio-text-primary active:scale-[0.96] flex items-center justify-center gio-transition cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
             >
               {soundEnabled ? (
-                <Volume2 className="w-4 h-4 text-gio-primary-text" aria-hidden="true" />
+                <Volume2 className="w-4 h-4 text-[#00A9FF]" aria-hidden="true" />
               ) : (
                 <VolumeX className="w-4 h-4 text-gio-text-muted" aria-hidden="true" />
               )}
@@ -162,16 +167,18 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
               data-onboarding="nav-account-mobile"
               onClick={onOpenAccount}
               aria-label={currentUser ? `${t.nav.account}: ${displayName}` : t.nav.manageAccount}
-              className="flex items-center gap-2 min-h-[36px] sm:min-h-[40px] md:pl-1.5 md:pr-2.5 rounded-lg md:bg-gio-surface md:hover:bg-gio-surface-elevated md:border md:border-white/[0.1] active:scale-[0.97] gio-transition cursor-pointer shrink-0"
+              className="flex items-center justify-center gap-2 min-w-[44px] min-h-[44px] md:pl-1.5 md:pr-2.5 rounded-xl md:bg-gio-surface md:hover:bg-gio-surface-elevated md:border md:border-white/[0.1] active:scale-[0.97] gio-transition cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
             >
               <div className="relative w-9 h-9 md:w-7 md:h-7 rounded-lg bg-gio-surface-elevated border border-white/[0.12] flex items-center justify-center overflow-hidden">
                 {currentUser?.photoURL && !avatarFailed ? (
-                  <img
+                  <MaskedRevealImage
                     src={currentUser.photoURL}
                     alt={displayName}
                     referrerPolicy="no-referrer"
                     onError={() => setAvatarFailed(true)}
+                    containerClassName="w-full h-full"
                     className="w-full h-full object-cover"
+                    fallback={<UserIcon className="w-4 h-4 text-gio-text-secondary" aria-hidden="true" />}
                   />
                 ) : (
                   <UserIcon className="w-4 h-4 text-gio-text-secondary" aria-hidden="true" />
@@ -207,7 +214,7 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
                 onClick={onRequestSignOut}
                 aria-label={t.nav.signOut}
                 title={t.nav.signOut}
-                className="h-9 sm:h-10 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 hover:text-white text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 hover:text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
               >
                 <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">{t.nav.signOut}</span>
@@ -225,9 +232,9 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
   return (
     <header className="hidden xl:flex sticky top-0 z-40 h-16 px-7 bg-gio-bg/95 backdrop-blur-sm border-b border-white/[0.08] items-center justify-between gap-6 shrink-0">
       <div className="min-w-0 flex items-center gap-2.5 flex-1">
-        <h1 className="font-display font-bold text-[17px] text-gio-text-primary tracking-tight truncate">
+        <span className="font-display font-bold text-[17px] text-gio-text-primary tracking-tight truncate">
           {localizedTabTitle}
-        </h1>
+        </span>
         {raffleTitle && (
           <>
             <span aria-hidden="true" className="text-white/15">/</span>
@@ -243,7 +250,7 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
           type="button"
           onClick={onOpenRaffleFinder}
           aria-label={t.common.searchAria}
-          className="w-[220px] xl:w-[240px] 2xl:w-[290px] h-10 px-3 rounded-lg bg-gio-surface hover:bg-gio-surface-elevated border border-white/[0.1] hover:border-white/[0.18] active:scale-[0.99] flex items-center justify-between gap-2 text-left gio-transition cursor-pointer"
+          className="w-[220px] xl:w-[240px] 2xl:w-[290px] min-h-[44px] px-3.5 rounded-xl bg-gio-surface hover:bg-gio-surface-elevated border border-white/[0.1] hover:border-white/[0.18] active:scale-[0.99] flex items-center justify-between gap-2 text-left gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
         >
           <span className="flex items-center gap-2 text-xs text-gio-text-muted truncate">
             <Search className="w-3.5 h-3.5 text-gio-text-muted shrink-0" aria-hidden="true" />
@@ -258,7 +265,7 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
           <button
             type="button"
             onClick={() => install()}
-            className="h-10 px-3 rounded-lg gio-btn-emerald-cta text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[44px] px-3.5 rounded-xl gio-btn-emerald-cta text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{t.common.install}</span>
@@ -272,10 +279,10 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
           onClick={onToggleSound}
           aria-label={soundEnabled ? t.common.soundOn : t.common.soundOff}
           title={soundEnabled ? t.common.soundOn : t.common.soundOff}
-          className="w-10 h-10 rounded-lg bg-gio-surface hover:bg-gio-surface-elevated border border-white/[0.1] hover:border-white/[0.18] text-gio-text-secondary hover:text-gio-text-primary active:scale-[0.96] flex items-center justify-center gio-transition cursor-pointer"
+          className="min-w-[44px] min-h-[44px] rounded-xl bg-gio-surface hover:bg-gio-surface-elevated border border-white/[0.1] hover:border-white/[0.18] text-gio-text-secondary hover:text-gio-text-primary active:scale-[0.96] flex items-center justify-center gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
         >
           {soundEnabled ? (
-            <Volume2 className="w-4 h-4 text-gio-primary-text" aria-hidden="true" />
+            <Volume2 className="w-4 h-4 text-[#00A9FF]" aria-hidden="true" />
           ) : (
             <VolumeX className="w-4 h-4 text-gio-text-muted" aria-hidden="true" />
           )}
@@ -286,16 +293,18 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
           data-onboarding="nav-account-desktop"
           onClick={onOpenAccount}
           aria-label={t.nav.manageAccount}
-          className="flex items-center gap-2 pl-1.5 pr-3 h-10 rounded-lg bg-gio-surface hover:bg-gio-surface-elevated border border-white/[0.1] hover:border-white/[0.18] active:scale-[0.985] gio-transition cursor-pointer"
+          className="flex items-center gap-2 pl-2 pr-3 min-h-[44px] rounded-xl bg-gio-surface hover:bg-gio-surface-elevated border border-white/[0.1] hover:border-white/[0.18] active:scale-[0.985] gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
         >
           <div className="relative w-7 h-7 rounded-md bg-gio-surface-elevated border border-white/[0.12] flex items-center justify-center overflow-hidden">
             {currentUser?.photoURL && !avatarFailed ? (
-              <img
+              <MaskedRevealImage
                 src={currentUser.photoURL}
                 alt={displayName}
                 referrerPolicy="no-referrer"
                 onError={() => setAvatarFailed(true)}
+                containerClassName="w-full h-full"
                 className="w-full h-full object-cover"
+                fallback={<UserIcon className="w-3.5 h-3.5 text-gio-text-secondary" aria-hidden="true" />}
               />
             ) : (
               <UserIcon className="w-3.5 h-3.5 text-gio-text-secondary" aria-hidden="true" />
@@ -316,7 +325,7 @@ export const Topbar: React.FC<TopbarProps> = React.memo(({
             onClick={onRequestSignOut}
             aria-label={t.nav.signOut}
             title={t.nav.signOut}
-            className="h-10 px-3 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+            className="min-h-[44px] px-3.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>{t.nav.signOut}</span>

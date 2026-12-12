@@ -3,5 +3,8 @@ export * from './Card';
 export * from './Input';
 export * from './Badge';
 export * from './Modal';
+export * from './modalStack';
+export * from './useModalFocusTrap';
 export * from './GioLogo';
 export * from './OverlayPortal';
+export * from './motion';

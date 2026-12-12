@@ -1,0 +1,25 @@
+# GIO DA SORTE — Robots Policy
+# Canonical host: https://giodasorte.com.br
+
+User-agent: *
+Allow: /
+Disallow: /api/
+
+# Search & AI Discovery Crawlers (public pages only; never crawl API endpoints)
+User-agent: Googlebot
+Allow: /
+Disallow: /api/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+
+Sitemap: https://giodasorte.com.br/sitemap.xml

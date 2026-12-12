@@ -3,8 +3,6 @@ import { OverlayPortal } from './ui/OverlayPortal';
 import {
   X,
   User,
-  Lock,
-  Mail,
   Eye,
   EyeOff,
   LogOut,
@@ -16,8 +14,6 @@ import {
   AlertCircle,
   KeyRound,
   ArrowLeft,
-  Clock,
-  Sparkles,
   Check,
   Sliders,
   Copy,
@@ -61,15 +57,30 @@ import {
 } from '../utils/authSecurity';
 import { useLanguage } from '../i18n/LanguageContext';
 import { LanguageSelector } from './ui/LanguageSelector';
+import { ExpandableCard, IconSwap, MaskedRevealImage, useToast } from './ui/motion';
+import { useCopyFeedback } from '../utils/clipboardFeedback';
+import { getStage3Feedback } from '../utils/feedbackI18n';
 import { LegalTabId } from './LegalDocsModal';
 import {
   deleteAuthenticatedAccountAndData,
   exportUserPrivacyData,
 } from '../utils/privacyConsent';
+import {
+  AuthMethodType,
+  getLastAuthMethod,
+  saveLastAuthMethod,
+} from '../utils/authMethodMemory';
+import { GioAuthPanel, type AuthPanelView } from './auth/GioAuthPanel';
+import {
+  isTopModalInStack,
+  pushModalToStack,
+  removeModalFromStack,
+} from './ui/modalStack';
 
 interface AccountModalProps {
   isOpen: boolean;
   onClose: () => void;
+  zIndexClass?: string;
   currentUser: FirebaseUser | null;
   syncStatus: 'synced' | 'saving' | 'offline' | 'error';
   onSaveToCloud: () => Promise<void>;
@@ -85,7 +96,6 @@ interface AccountModalProps {
   onOpenCookieSettings?: () => void;
 }
 
-type AuthViewMode = 'login' | 'register' | 'forgot_password';
 type ProfileTab = 'overview' | 'preferences' | 'security';
 type GuestTab = 'auth' | 'preferences';
 
@@ -105,13 +115,19 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   onToggleSound,
   onOpenLegalTab,
   onOpenCookieSettings,
+  zIndexClass = 'z-[100]',
 }) => {
   const { locale, t, formatNumber } = useLanguage();
+  const fb = getStage3Feedback(locale);
+  const toast = useToast();
+  const { isCopied, copy } = useCopyFeedback(2000);
   const p = t.profile;
 
-  const [viewMode, setViewMode] = useState<AuthViewMode>('login');
+  const [viewMode, setViewMode] = useState<AuthPanelView>('method_select');
   const [profileTab, setProfileTab] = useState<ProfileTab>('overview');
   const [guestTab, setGuestTab] = useState<GuestTab>('auth');
+  const [lastAuthMethod, setLastAuthMethod] = useState<AuthMethodType | null>(() => getLastAuthMethod());
+  const [pendingAuthMethod, setPendingAuthMethod] = useState<AuthMethodType | null>(null);
 
   // Auth Form Fields
   const [email, setEmail] = useState('');
@@ -123,7 +139,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   // Logged-in Profile Identity Editor
   const [profileDisplayName, setProfileDisplayName] = useState('');
   const [organizerBrand, setOrganizerBrand] = useState('');
-  const [copiedUid, setCopiedUid] = useState(false);
+  const copiedUid = isCopied('account-uid');
 
   // Sensitive Step-Up Action State (Password Change & LGPD Rights)
   const [showChangePassword, setShowChangePassword] = useState(false);
@@ -193,21 +209,26 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     }
   }, [syncStatus]);
 
-  // Reset transient logout confirmation if modal closes or user identity changes
+  // Reset transient states if modal closes or refresh last-used auth method on open
   useEffect(() => {
-    if (!isOpen) {
-      logoutAttemptSeqRef.current += 1;
-      isSigningOutRef.current = false;
-      clearSyncTimeout();
-      syncCommitListenersRef.current.clear();
-      setShowLogoutConfirm(false);
-      setLogoutWarningMsg(null);
-      setShowDeleteAccountConfirm(false);
-      setDeleteConfirmText('');
-      setDeletePasswordInput('');
-      setDeleteReauthProvider(null);
-      setLoading(false);
+    if (isOpen) {
+      setLastAuthMethod(getLastAuthMethod());
+      return;
     }
+    logoutAttemptSeqRef.current += 1;
+    isSigningOutRef.current = false;
+    clearSyncTimeout();
+    syncCommitListenersRef.current.clear();
+    setShowLogoutConfirm(false);
+    setLogoutWarningMsg(null);
+    setShowDeleteAccountConfirm(false);
+    setDeleteConfirmText('');
+    setDeletePasswordInput('');
+    setDeleteReauthProvider(null);
+    setPendingAuthMethod(null);
+    setViewMode('method_select');
+    setGuestTab('auth');
+    setLoading(false);
   }, [isOpen]);
 
   useEffect(() => {
@@ -260,12 +281,16 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     }
   }, [isOpen, viewMode, currentUser, profileTab, guestTab]);
 
-  // Close on ESC key + focus trap
+  // Close on ESC key + focus trap (coordinated with modalStack so submodals like LegalDocsModal take priority)
   useEffect(() => {
     if (!isOpen) return;
+    const modalStackId = `account-modal-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    pushModalToStack(modalStackId);
     const previousFocused = document.activeElement as HTMLElement | null;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (!isTopModalInStack(modalStackId)) return;
+
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
@@ -292,6 +317,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      removeModalFromStack(modalStackId);
       window.removeEventListener('keydown', handleKeyDown);
       if (previousFocused && typeof previousFocused.focus === 'function') {
         previousFocused.focus();
@@ -335,12 +361,15 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     }
   };
 
-  const handleCopyUid = () => {
+  const handleCopyUid = async () => {
     if (!currentUser?.uid) return;
-    navigator.clipboard.writeText(currentUser.uid).then(() => {
-      setCopiedUid(true);
-      setTimeout(() => setCopiedUid(false), 2000);
-    });
+    const result = await copy('account-uid', currentUser.uid);
+    if (result.skipped) return;
+    if (result.ok) {
+      toast.success(fb.copyUidSuccess);
+    } else {
+      toast.error(fb.copyError);
+    }
   };
 
   // 1. Login with Email & Password
@@ -355,11 +384,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     }
 
     setLoading(true);
+    setPendingAuthMethod('email');
     setErrorMsg(null);
     setSuccessMsg(null);
 
     try {
       await signInWithEmailAndPassword(auth, cleanEmail, password);
+      saveLastAuthMethod('email');
+      setLastAuthMethod('email');
       resetThrottleState();
       clearForm();
       setSuccessMsg('Login efetuado com sucesso!');
@@ -373,6 +405,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setErrorMsg(genericMsg);
     } finally {
       setLoading(false);
+      setPendingAuthMethod(null);
       setPassword('');
     }
   };
@@ -402,6 +435,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     }
 
     setLoading(true);
+    setPendingAuthMethod('email');
     setErrorMsg(null);
     setSuccessMsg(null);
 
@@ -417,6 +451,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           // Non-blocking notice
         }
       }
+      saveLastAuthMethod('email');
+      setLastAuthMethod('email');
       resetThrottleState();
       clearForm();
       setSuccessMsg('Conta criada com sucesso! Um link de verificação foi enviado para o seu e-mail.');
@@ -426,6 +462,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setErrorMsg(genericMsg);
     } finally {
       setLoading(false);
+      setPendingAuthMethod(null);
       setPassword('');
     }
   };
@@ -441,6 +478,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     }
 
     setLoading(true);
+    setPendingAuthMethod('email');
     setErrorMsg(null);
     setSuccessMsg(null);
 
@@ -454,17 +492,21 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setSuccessMsg(msg || 'Instruções enviadas com sucesso.');
     } finally {
       setLoading(false);
+      setPendingAuthMethod(null);
     }
   };
 
   // 4. Google OAuth Sign-In
   const handleGoogleSignIn = async () => {
     setLoading(true);
+    setPendingAuthMethod('google');
     setErrorMsg(null);
     setSuccessMsg(null);
 
     try {
       await signInWithPopup(auth, googleProvider);
+      saveLastAuthMethod('google');
+      setLastAuthMethod('google');
       resetThrottleState();
       setSuccessMsg('Conectado via Google com sucesso!');
       setTimeout(() => setSuccessMsg(null), 3000);
@@ -473,6 +515,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       if (genericMsg) setErrorMsg(genericMsg);
     } finally {
       setLoading(false);
+      setPendingAuthMethod(null);
     }
   };
 
@@ -904,7 +947,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
   if (!isOpen) return null;
 
-  const registrationPassEvaluation = evaluatePassphrase(password);
   const userNameDisplay = currentUser?.displayName?.trim() || t.common.organizerFallback;
   const userInitials = userNameDisplay
     .split(/\s+/)
@@ -957,14 +999,19 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </div>
             <button
               type="button"
-              onClick={onToggleSound}
-              className={`min-h-[42px] px-4 rounded-full text-xs font-bold inline-flex items-center gap-2 border gio-transition cursor-pointer shrink-0 whitespace-nowrap ${
+              onClick={() => {
+                onToggleSound();
+                toast.info(fb.optionToggled(p.prefAudioTitle, !soundEnabled));
+              }}
+              className={`min-h-[44px] px-4 rounded-full text-xs font-bold inline-flex items-center gap-2 border gio-transition cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF] ${
                 soundEnabled
                   ? 'bg-[#018D3E]/25 border-[#35D07F]/55 text-[#35D07F]'
                   : 'bg-gio-bg-deep border-gio-border text-gio-text-secondary hover:text-white'
               }`}
             >
-              {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              <IconSwap iconKey={soundEnabled ? 'audio-on' : 'audio-off'}>
+                {soundEnabled ? <Volume2 className="w-4 h-4" aria-hidden="true" /> : <VolumeX className="w-4 h-4" aria-hidden="true" />}
+              </IconSwap>
               <span>{soundEnabled ? p.prefAudioEnabled : p.prefAudioMuted}</span>
             </button>
           </div>
@@ -991,8 +1038,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   <button
                     key={opt.ms}
                     type="button"
-                    onClick={() => onUpdateSettings({ spinDuration: opt.ms })}
-                    className={`min-h-[42px] px-2.5 py-2 rounded-xl text-xs font-bold border gio-transition cursor-pointer ${
+                    onClick={() => {
+                      onUpdateSettings({ spinDuration: opt.ms });
+                      toast.info(fb.settingsUpdated(opt.label));
+                    }}
+                    className={`min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-bold border gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF] ${
                       active
                         ? 'gio-btn-nav-active text-white'
                         : 'bg-gio-bg-deep border-gio-border text-gio-text-secondary hover:text-white'
@@ -1016,26 +1066,32 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => onUpdateSettings({ drawMode: 'drum' })}
-                className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 gio-transition cursor-pointer ${
+                onClick={() => {
+                  onUpdateSettings({ drawMode: 'drum' });
+                  toast.info(fb.drawModeChanged(t.draw.blueTicket));
+                }}
+                className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF] ${
                   settings.drawMode !== 'wheel'
                     ? 'gio-btn-nav-active text-white'
                     : 'bg-gio-bg-deep border-gio-border text-gio-text-secondary hover:text-white'
                 }`}
               >
-                <Ticket className="w-4 h-4 shrink-0" />
+                <Ticket className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{t.draw.blueTicket}</span>
               </button>
               <button
                 type="button"
-                onClick={() => onUpdateSettings({ drawMode: 'wheel' })}
-                className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 gio-transition cursor-pointer ${
+                onClick={() => {
+                  onUpdateSettings({ drawMode: 'wheel' });
+                  toast.info(fb.drawModeChanged(t.draw.fortuneWheel));
+                }}
+                className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF] ${
                   settings.drawMode === 'wheel'
                     ? 'gio-btn-nav-active text-white'
                     : 'bg-gio-bg-deep border-gio-border text-gio-text-secondary hover:text-white'
                 }`}
               >
-                <Disc className="w-4 h-4 shrink-0" />
+                <Disc className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{t.draw.fortuneWheel}</span>
               </button>
             </div>
@@ -1044,6 +1100,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       </div>
     </div>
   );
+
+  const isGuestAuthScreen = !currentUser && guestTab === 'auth';
 
   return (
     <OverlayPortal isOpen={isOpen}>
@@ -1054,52 +1112,87 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="fixed inset-0 z-[100] gio-min-h-dvh bg-[#050D20]/84 backdrop-blur-md flex items-start justify-center p-3 sm:p-4 overflow-y-auto"
+        className={`fixed inset-0 ${zIndexClass} gio-min-h-dvh bg-[#050D20]/82 backdrop-blur-md flex justify-center overflow-y-auto ${
+          isGuestAuthScreen
+            ? 'items-end sm:items-center p-0 sm:p-5'
+            : 'items-start p-3 sm:p-4'
+        }`}
       >
         <div
           ref={dialogContainerRef}
-          className={`gio-surface-modal border gio-border-modal gio-concentric-lg w-full ${
-            currentUser ? 'max-w-2xl' : 'max-w-lg'
-          } p-5 sm:p-6 shadow-[var(--gio-shadow-lg)] space-y-5 animate-gio-modal my-auto`}
+          className={
+            isGuestAuthScreen
+              ? 'relative overflow-hidden w-full max-w-[440px] rounded-t-[28px] sm:rounded-[24px] bg-[#07132B]/92 backdrop-blur-xl border border-white/[0.11] border-b-0 sm:border-b px-5 pt-3.5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-6 shadow-[0_28px_80px_-16px_rgba(0,0,0,0.85),0_0_0_1px_rgba(8,102,245,0.18)] animate-gio-modal sm:my-auto'
+              : `gio-surface-modal border gio-border-modal gio-concentric-lg w-full ${
+                  currentUser ? 'max-w-2xl' : 'max-w-lg'
+                } p-5 sm:p-6 shadow-[var(--gio-shadow-lg)] space-y-5 animate-gio-modal my-auto`
+          }
         >
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3.5 border-b border-gio-border">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 gio-concentric-inner bg-[#0131CD]/25 text-[#7CA0FF] flex items-center justify-center border border-[#3B7CEB]/45 shrink-0">
-              {currentUser ? <User className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
-            </div>
-            <div className="min-w-0">
-              <h2
-                id="account-modal-title"
-                className="font-display font-bold text-base sm:text-lg text-gio-text-primary truncate"
-              >
-                {currentUser
-                  ? p.modalTitleLoggedIn
-                  : guestTab === 'preferences'
-                  ? p.tabPreferences
-                  : viewMode === 'login'
-                  ? p.modalTitleLogin
-                  : viewMode === 'register'
-                  ? p.modalTitleRegister
-                  : p.modalTitleForgot}
-              </h2>
-              <span className="text-xs text-gio-text-secondary block truncate">
-                {currentUser ? p.modalSubtitleLoggedIn : p.modalSubtitleGuest}
-              </span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t.common.close}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center text-gio-text-secondary hover:text-gio-text-primary rounded-xl transition hover:bg-gio-surface-elevated focus:outline-none focus:ring-2 focus:ring-[#7CA0FF] cursor-pointer shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+        {/* Subtle Controlled Brand Illumination for Redesigned Auth Screen */}
+        {isGuestAuthScreen && (
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#00A9FF]/70 to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 -left-20 w-56 h-56 rounded-full bg-[#0866F5]/20 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-20 -right-20 w-52 h-52 rounded-full bg-[#8B7CFF]/15 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-24 left-1/2 -translate-x-1/2 w-64 h-40 rounded-full bg-[#20C997]/10 blur-3xl"
+            />
+          </>
+        )}
 
-        {/* Global Feedback Messages */}
-        {successMsg && (
+        {/* Standard Header (Logged-In Hub & Guest Preferences Only) */}
+        {!isGuestAuthScreen && (
+          <div className="flex items-center justify-between pb-3.5 border-b border-gio-border">
+            <div className="flex items-center gap-3 min-w-0">
+              {!currentUser && guestTab === 'preferences' ? (
+                <button
+                  type="button"
+                  onClick={() => setGuestTab('auth')}
+                  aria-label={p.backToLogin}
+                  className="min-w-[44px] min-h-[44px] -ml-1.5 rounded-xl flex items-center justify-center text-gio-text-secondary hover:text-white hover:bg-gio-surface-elevated transition cursor-pointer shrink-0"
+                >
+                  <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+                </button>
+              ) : (
+                <div className="w-10 h-10 gio-concentric-inner bg-[#0131CD]/25 text-[#7CA0FF] flex items-center justify-center border border-[#3B7CEB]/45 shrink-0">
+                  <User className="w-5 h-5" />
+                </div>
+              )}
+              <div className="min-w-0">
+                <h2
+                  id="account-modal-title"
+                  className="font-display font-bold text-base sm:text-lg text-gio-text-primary truncate"
+                >
+                  {currentUser ? p.modalTitleLoggedIn : p.tabPreferences}
+                </h2>
+                <span className="text-xs text-gio-text-secondary block truncate">
+                  {currentUser ? p.modalSubtitleLoggedIn : p.modalSubtitleGuest}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.common.close}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-gio-text-secondary hover:text-gio-text-primary rounded-xl transition hover:bg-gio-surface-elevated focus:outline-none focus:ring-2 focus:ring-[#7CA0FF] cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        )}
+
+        {/* Global Feedback Messages (Logged-In Hub & Guest Preferences; GioAuthPanel renders its own) */}
+        {!isGuestAuthScreen && successMsg && (
           <div
             role="status"
             aria-live="polite"
@@ -1110,7 +1203,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </div>
         )}
 
-        {errorMsg && (
+        {!isGuestAuthScreen && errorMsg && (
           <div
             role="alert"
             aria-live="assertive"
@@ -1136,11 +1229,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 {/* Avatar */}
                 <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-[#0866F5] to-[#0131CD] border-2 border-[#7CA0FF]/60 shadow-[0_0_24px_rgba(8,102,245,0.4)] flex items-center justify-center text-white font-display font-black text-xl shrink-0 overflow-hidden">
                   {currentUser.photoURL ? (
-                    <img
+                    <MaskedRevealImage
                       src={currentUser.photoURL}
                       alt={userNameDisplay}
                       referrerPolicy="no-referrer"
+                      containerClassName="w-full h-full"
                       className="w-full h-full object-cover"
+                      fallback={<span>{userInitials}</span>}
                     />
                   ) : (
                     <span>{userInitials}</span>
@@ -1303,53 +1398,68 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   </button>
                 </form>
 
-                {/* Cloud Sync Actions */}
-                <div className="pt-4 border-t border-gio-border space-y-3">
-                  <div className="flex items-start gap-2.5">
-                    <Cloud className="w-4 h-4 text-[#7CA0FF] shrink-0 mt-0.5" />
-                    <div className="text-xs">
-                      <span className="font-bold text-gio-text-primary block">{p.cloudSyncTitle}</span>
-                      <span className="text-gio-text-secondary">{p.cloudSyncDesc}</span>
+                {/* Cloud Sync & Account Identifier (Organized via ExpandableCard) */}
+                <ExpandableCard
+                  id="account-cloud-sync-details"
+                  defaultOpen
+                  className="bg-gio-bg-deep/65 border-gio-border"
+                  header={
+                    <div className="flex items-start gap-2.5 text-xs">
+                      <Cloud className="w-4 h-4 text-[#00A9FF] shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <span className="font-bold text-gio-text-primary block">{p.cloudSyncTitle}</span>
+                        <span className="text-gio-text-secondary block truncate">{p.cloudSyncDesc}</span>
+                      </div>
+                    </div>
+                  }
+                >
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={handleManualSave}
+                        className="min-h-[44px] py-2.5 px-3 rounded-xl bg-gio-primary hover:bg-gio-primary-hover text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-[var(--gio-shadow-primary)] active:scale-95 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
+                      >
+                        <Cloud className="w-4 h-4" aria-hidden="true" />
+                        <span>{p.saveToCloud}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={handleManualLoad}
+                        className="min-h-[44px] py-2.5 px-3 rounded-xl bg-gio-surface-elevated hover:bg-gio-surface-interactive text-gio-text-primary font-bold text-xs flex items-center justify-center gap-1.5 transition border border-gio-border-strong active:scale-95 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
+                      >
+                        <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                        <span>{p.reloadFromCloud}</span>
+                      </button>
+                    </div>
+
+                    {/* Copyable UID reference */}
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06] text-[11px] text-gio-text-muted">
+                      <span className="truncate">
+                        {p.accountIdLabel}: <code className="font-mono text-gio-text-secondary">{currentUser.uid}</code>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCopyUid}
+                        className="min-h-[44px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-white/[0.06] text-[#7CA0FF] font-semibold shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
+                      >
+                        <IconSwap iconKey={copiedUid ? 'uid-copied' : 'uid-copy'}>
+                          {copiedUid ? (
+                            <Check className="w-3.5 h-3.5 text-[#20C997]" aria-hidden="true" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                        </IconSwap>
+                        <span className={copiedUid ? 'text-[#20C997]' : ''}>
+                          {copiedUid ? t.common.copied : t.common.copy}
+                        </span>
+                      </button>
                     </div>
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={handleManualSave}
-                      className="min-h-[44px] py-2.5 px-3 rounded-xl bg-gio-primary hover:bg-gio-primary-hover text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-[var(--gio-shadow-primary)] active:scale-95 disabled:opacity-50 cursor-pointer"
-                    >
-                      <Cloud className="w-4 h-4" />
-                      <span>{p.saveToCloud}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={handleManualLoad}
-                      className="min-h-[44px] py-2.5 px-3 rounded-xl bg-gio-surface-elevated hover:bg-gio-surface-interactive text-gio-text-primary font-bold text-xs flex items-center justify-center gap-1.5 transition border border-gio-border-strong active:scale-95 disabled:opacity-50 cursor-pointer"
-                    >
-                      <RefreshCw className="w-4 h-4" />
-                      <span>{p.reloadFromCloud}</span>
-                    </button>
-                  </div>
-
-                  {/* Copyable UID reference */}
-                  <div className="flex items-center justify-between gap-2 pt-2 text-[11px] text-gio-text-muted">
-                    <span className="truncate">
-                      {p.accountIdLabel}: <code className="font-mono text-gio-text-secondary">{currentUser.uid}</code>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleCopyUid}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/[0.06] text-[#7CA0FF] font-semibold shrink-0 cursor-pointer"
-                    >
-                      {copiedUid ? <Check className="w-3.5 h-3.5 text-[#35D07F]" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedUid ? t.common.copied : t.common.copy}</span>
-                    </button>
-                  </div>
-                </div>
+                </ExpandableCard>
               </div>
             )}
 
@@ -1381,7 +1491,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         onClick={handleRetrySyncAndSignOut}
                         className="w-full min-h-[44px] py-2 px-3 rounded-lg bg-gio-primary hover:bg-gio-primary-hover text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm disabled:opacity-50 cursor-pointer"
                       >
-                        <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                        <RefreshCw
+                          data-functional-spinner="true"
+                          aria-hidden="true"
+                          className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
+                        />
                         <span>{syncStatus === 'saving' ? p.syncNowAndSignOut : p.retrySyncAndSignOut}</span>
                       </button>
 
@@ -1666,454 +1780,112 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </div>
         ) : (
           /* =================================================================
-           * UNAUTHENTICATED GUEST VIEW (AUTH + PREFERENCES & LANGUAGE)
+           * UNAUTHENTICATED GUEST VIEW (REDESIGNED AUTH + PREFERENCES)
            * ================================================================= */
-          <div className="space-y-4">
-            {/* Top-level Guest Switcher: Account Access vs Preferences & Language */}
-            <div className="grid grid-cols-2 p-1 bg-gio-bg-deep border border-gio-border rounded-2xl text-xs font-bold gap-1">
-              <button
-                type="button"
-                onClick={() => setGuestTab('auth')}
-                className={`min-h-[44px] py-2 px-2 rounded-xl flex items-center justify-center gap-1.5 min-w-0 text-center gio-transition cursor-pointer ${
-                  guestTab === 'auth' ? 'gio-btn-nav-active text-white' : 'text-gio-text-secondary hover:text-white'
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{p.tabAuth}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setGuestTab('preferences')}
-                className={`min-h-[44px] py-2 px-2 rounded-xl flex items-center justify-center gap-1.5 min-w-0 text-center gio-transition cursor-pointer ${
-                  guestTab === 'preferences' ? 'gio-btn-nav-active text-white' : 'text-gio-text-secondary hover:text-white'
-                }`}
-              >
-                <Globe className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{p.tabPreferences}</span>
-              </button>
-            </div>
-
-            {guestTab === 'preferences' ? (
-              <div className="space-y-5">
-                {/* Local Session Summary Strip */}
-                <div className="rounded-2xl bg-gio-bg-deep border border-gio-border p-3.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-gio-text-primary mb-2.5">
-                    <HardDrive className="w-3.5 h-3.5 text-[#7CA0FF]" />
-                    <span>{p.localWorkspaceSummary}</span>
+          guestTab === 'preferences' ? (
+            <div className="space-y-5">
+              {/* Local Session Summary Strip */}
+              <div className="rounded-2xl bg-gio-bg-deep border border-gio-border p-3.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-gio-text-primary mb-2.5">
+                  <HardDrive className="w-3.5 h-3.5 text-[#7CA0FF]" />
+                  <span>{p.localWorkspaceSummary}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div>
+                    <div className="text-[10px] text-gio-text-secondary">{p.statParticipants}</div>
+                    <div className="font-mono font-bold text-sm text-white tabular-nums">
+                      {formatNumber(participants.length)}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div>
-                      <div className="text-[10px] text-gio-text-secondary">{p.statParticipants}</div>
-                      <div className="font-mono font-bold text-sm text-white tabular-nums">
-                        {formatNumber(participants.length)}
-                      </div>
+                  <div>
+                    <div className="text-[10px] text-gio-text-secondary">{p.statCoins}</div>
+                    <div className="font-mono font-bold text-sm text-white tabular-nums">
+                      {formatNumber(totalCoins)}
                     </div>
-                    <div>
-                      <div className="text-[10px] text-gio-text-secondary">{p.statCoins}</div>
-                      <div className="font-mono font-bold text-sm text-white tabular-nums">
-                        {formatNumber(totalCoins)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-gio-text-secondary">{p.statWinners}</div>
-                      <div className="font-mono font-bold text-sm text-white tabular-nums">
-                        {formatNumber(winners.length)}
-                      </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-gio-text-secondary">{p.statWinners}</div>
+                    <div className="font-mono font-bold text-sm text-white tabular-nums">
+                      {formatNumber(winners.length)}
                     </div>
                   </div>
                 </div>
+              </div>
 
-                {renderPreferencesPanel()}
+              {renderPreferencesPanel()}
 
-                <div className="border-t border-gio-border pt-4 space-y-2.5">
-                  <div className="text-xs font-bold uppercase tracking-wider text-[#7CA0FF]">
-                    Privacidade e Portabilidade (Modo Local)
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="border-t border-gio-border pt-4 space-y-2.5">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#7CA0FF]">
+                  Privacidade e Portabilidade (Modo Local)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={isExportingPrivacy}
+                    onClick={handleExportPrivacyData}
+                    className="min-h-[42px] px-3 py-2 rounded-xl bg-gio-bg-deep hover:bg-gio-surface-elevated border border-gio-border text-gio-text-primary font-semibold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                  >
+                    <Download className="w-4 h-4 text-[#7CA0FF]" aria-hidden="true" />
+                    <span>{isExportingPrivacy ? 'Exportando...' : 'Exportar Dados Locais (.json)'}</span>
+                  </button>
+
+                  {onOpenCookieSettings && (
                     <button
                       type="button"
-                      disabled={isExportingPrivacy}
-                      onClick={handleExportPrivacyData}
+                      onClick={onOpenCookieSettings}
                       className="min-h-[42px] px-3 py-2 rounded-xl bg-gio-bg-deep hover:bg-gio-surface-elevated border border-gio-border text-gio-text-primary font-semibold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
                     >
-                      <Download className="w-4 h-4 text-[#7CA0FF]" aria-hidden="true" />
-                      <span>{isExportingPrivacy ? 'Exportando...' : 'Exportar Dados Locais (.json)'}</span>
-                    </button>
-
-                    {onOpenCookieSettings && (
-                      <button
-                        type="button"
-                        onClick={onOpenCookieSettings}
-                        className="min-h-[42px] px-3 py-2 rounded-xl bg-gio-bg-deep hover:bg-gio-surface-elevated border border-gio-border text-gio-text-primary font-semibold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
-                      >
-                        <Cookie className="w-4 h-4 text-[#7CA0FF]" aria-hidden="true" />
-                        <span>Cookies e Armazenamento</span>
-                      </button>
-                    )}
-                  </div>
-                  {onOpenLegalTab && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenLegalTab('privacy')}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7CA0FF] hover:text-white underline underline-offset-2 cursor-pointer"
-                    >
-                      <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Consultar Política de Privacidade e Termos de Uso</span>
+                      <Cookie className="w-4 h-4 text-[#7CA0FF]" aria-hidden="true" />
+                      <span>Cookies e Armazenamento</span>
                     </button>
                   )}
                 </div>
+                {onOpenLegalTab && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenLegalTab('privacy')}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7CA0FF] hover:text-white underline underline-offset-2 cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Consultar Política de Privacidade e Termos de Uso</span>
+                  </button>
+                )}
               </div>
-            ) : (
-              <div className="space-y-4">
-                {/* Login vs Register Sub-Tabs */}
-                {viewMode !== 'forgot_password' && (
-                  <div className="grid grid-cols-2 p-1 bg-gio-bg-deep border border-gio-border rounded-xl text-xs font-bold">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewMode('login');
-                        setErrorMsg(null);
-                        setSuccessMsg(null);
-                      }}
-                      className={`min-h-[40px] py-2 rounded-lg transition cursor-pointer ${
-                        viewMode === 'login'
-                          ? 'bg-gio-primary text-white shadow-sm'
-                          : 'text-gio-text-secondary hover:text-gio-text-primary'
-                      }`}
-                    >
-                      {p.loginTab}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewMode('register');
-                        setErrorMsg(null);
-                        setSuccessMsg(null);
-                      }}
-                      className={`min-h-[40px] py-2 rounded-lg transition cursor-pointer ${
-                        viewMode === 'register'
-                          ? 'bg-gio-primary text-white shadow-sm'
-                          : 'text-gio-text-secondary hover:text-gio-text-primary'
-                      }`}
-                    >
-                      {p.registerTab}
-                    </button>
-                  </div>
-                )}
-
-                {/* 1. LOGIN FORM */}
-                {viewMode === 'login' && (
-                  <form onSubmit={handleEmailLogin} className="space-y-3.5">
-                    <div>
-                      <label htmlFor="login-email" className="block text-xs font-semibold text-gio-text-secondary mb-1">
-                        {p.emailLabel}
-                      </label>
-                      <div className="relative">
-                        <input
-                          ref={initialInputRef}
-                          id="login-email"
-                          type="email"
-                          autoComplete="email"
-                          required
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="seu.email@exemplo.com"
-                          className="w-full min-h-[44px] pl-9 pr-3 py-2.5 text-sm bg-gio-bg-deep border border-gio-border-strong rounded-xl text-gio-text-primary placeholder:text-gio-text-muted focus:outline-none focus:ring-2 focus:ring-[#7CA0FF] focus:border-transparent transition"
-                        />
-                        <Mail className="w-4 h-4 text-gio-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label htmlFor="login-password" className="block text-xs font-semibold text-gio-text-secondary">
-                          {p.passwordLabel}
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setViewMode('forgot_password');
-                            setErrorMsg(null);
-                            setSuccessMsg(null);
-                          }}
-                          className="text-xs font-semibold text-[#7CA0FF] hover:text-[#93B4FF] hover:underline transition cursor-pointer"
-                        >
-                          {p.forgotPasswordLink}
-                        </button>
-                      </div>
-                      <div className="relative">
-                        <input
-                          id="login-password"
-                          type={showPassword ? 'text' : 'password'}
-                          autoComplete="current-password"
-                          required
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="••••••••"
-                          className="w-full min-h-[44px] pl-9 pr-11 py-2.5 text-sm bg-gio-bg-deep border border-gio-border-strong rounded-xl text-gio-text-primary placeholder:text-gio-text-muted focus:outline-none focus:ring-2 focus:ring-[#7CA0FF] focus:border-transparent transition"
-                        />
-                        <Lock className="w-4 h-4 text-gio-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          aria-label={showPassword ? 'Hide' : 'Show'}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 text-gio-text-secondary hover:text-gio-text-primary p-2 rounded transition cursor-pointer"
-                        >
-                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
-                      </div>
-                    </div>
-
-                    {throttleRemaining > 0 && (
-                      <div className="p-2.5 bg-amber-500/15 border border-amber-500/35 rounded-xl text-xs text-amber-200 flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span>Aguarde {throttleRemaining}s antes de tentar novamente.</span>
-                      </div>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={loading || throttleRemaining > 0}
-                      className="w-full min-h-[46px] py-3 px-4 bg-gio-primary hover:bg-gio-primary-hover text-white font-bold text-sm rounded-xl transition shadow-[var(--gio-shadow-primary)] flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
-                    >
-                      <Lock className="w-4 h-4" />
-                      <span>{loading ? p.loggingIn : p.loginWithEmail}</span>
-                    </button>
-                  </form>
-                )}
-
-                {/* 2. REGISTRATION FORM */}
-                {viewMode === 'register' && (
-                  <form onSubmit={handleRegister} className="space-y-3.5">
-                    <div>
-                      <label htmlFor="reg-name" className="block text-xs font-semibold text-gio-text-secondary mb-1">
-                        {p.nameOrChannelOptional}
-                      </label>
-                      <div className="relative">
-                        <input
-                          ref={initialInputRef}
-                          id="reg-name"
-                          type="text"
-                          autoComplete="name"
-                          value={displayName}
-                          onChange={(e) => setDisplayName(e.target.value)}
-                          placeholder="Ex: Principessa"
-                          className="w-full min-h-[44px] pl-9 pr-3 py-2.5 text-sm bg-gio-bg-deep border border-gio-border-strong rounded-xl text-gio-text-primary placeholder:text-gio-text-muted focus:outline-none focus:ring-2 focus:ring-[#7CA0FF] focus:border-transparent transition"
-                        />
-                        <User className="w-4 h-4 text-gio-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label htmlFor="reg-email" className="block text-xs font-semibold text-gio-text-secondary mb-1">
-                        {p.emailLabel}
-                      </label>
-                      <div className="relative">
-                        <input
-                          id="reg-email"
-                          type="email"
-                          autoComplete="email"
-                          required
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="seu.email@exemplo.com"
-                          className="w-full min-h-[44px] pl-9 pr-3 py-2.5 text-sm bg-gio-bg-deep border border-gio-border-strong rounded-xl text-gio-text-primary placeholder:text-gio-text-muted focus:outline-none focus:ring-2 focus:ring-[#7CA0FF] focus:border-transparent transition"
-                        />
-                        <Mail className="w-4 h-4 text-gio-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label htmlFor="reg-password" className="block text-xs font-semibold text-gio-text-secondary mb-1">
-                        {p.minCharsHint}
-                      </label>
-                      <div className="relative">
-                        <input
-                          id="reg-password"
-                          type={showPassword ? 'text' : 'password'}
-                          autoComplete="new-password"
-                          required
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="••••••••"
-                          className="w-full min-h-[44px] pl-9 pr-11 py-2.5 text-sm bg-gio-bg-deep border border-gio-border-strong rounded-xl text-gio-text-primary placeholder:text-gio-text-muted focus:outline-none focus:ring-2 focus:ring-[#7CA0FF] focus:border-transparent transition"
-                        />
-                        <Lock className="w-4 h-4 text-gio-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          aria-label={showPassword ? 'Hide' : 'Show'}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 text-gio-text-secondary hover:text-gio-text-primary p-2 rounded transition cursor-pointer"
-                        >
-                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
-                      </div>
-
-                      {password.length > 0 && (
-                        <div className="mt-2 space-y-1">
-                          <div className="h-1.5 w-full bg-gio-surface-elevated rounded-full overflow-hidden flex">
-                            <div
-                              className={`h-full transition-[width,background-color] duration-200 ease-[var(--gio-ease-out)] ${
-                                registrationPassEvaluation.score === 0
-                                  ? 'w-1/4 bg-rose-500'
-                                  : registrationPassEvaluation.score === 1
-                                  ? 'w-2/4 bg-amber-500'
-                                  : registrationPassEvaluation.score === 2
-                                  ? 'w-3/4 bg-[#7CA0FF]'
-                                  : 'w-full bg-[#2CE07A]'
-                              }`}
-                            />
-                          </div>
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span
-                              className={`font-semibold ${
-                                registrationPassEvaluation.score === 0
-                                  ? 'text-rose-400'
-                                  : registrationPassEvaluation.score === 1
-                                  ? 'text-amber-300'
-                                  : registrationPassEvaluation.score === 2
-                                  ? 'text-[#7CA0FF]'
-                                  : 'text-[#2CE07A]'
-                              }`}
-                            >
-                              {registrationPassEvaluation.label}
-                            </span>
-                            <span className="text-gio-text-secondary">{registrationPassEvaluation.feedback}</span>
-                          </div>
-                        </div>
-                      )}
-                      <p className="text-[11px] text-gio-text-muted mt-1">{p.passphraseHint}</p>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-gio-bg-deep border border-gio-border">
-                      <label className="flex items-start gap-2.5 cursor-pointer text-xs text-gio-text-secondary leading-relaxed">
-                        <input
-                          id="reg-accept-terms-age"
-                          type="checkbox"
-                          checked={acceptedTermsAndAge}
-                          onChange={(e) => setAcceptedTermsAndAge(e.target.checked)}
-                          className="mt-0.5 rounded border-gio-border-strong accent-[#0866F5] cursor-pointer shrink-0"
-                        />
-                        <span>
-                          Declaro ter 18 anos ou mais (ou autorização de responsável legal) e concordo com os{' '}
-                          <button
-                            type="button"
-                            onClick={() => onOpenLegalTab?.('terms')}
-                            className="text-[#7CA0FF] hover:text-white underline underline-offset-2 font-semibold cursor-pointer"
-                          >
-                            Termos de Uso
-                          </button>{' '}
-                          e a{' '}
-                          <button
-                            type="button"
-                            onClick={() => onOpenLegalTab?.('privacy')}
-                            className="text-[#7CA0FF] hover:text-white underline underline-offset-2 font-semibold cursor-pointer"
-                          >
-                            Política de Privacidade
-                          </button>
-                          . Não enviamos marketing; seu e-mail é usado apenas para autenticação e segurança.
-                        </span>
-                      </label>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={
-                        loading ||
-                        !acceptedTermsAndAge ||
-                        (password.length > 0 && !registrationPassEvaluation.isValid)
-                      }
-                      className="w-full min-h-[46px] py-3 px-4 bg-[#018D3E] hover:bg-[#02A649] text-white font-bold text-sm rounded-xl transition shadow-[var(--gio-shadow-success)] flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
-                    >
-                      <Sparkles className="w-4 h-4" />
-                      <span>{loading ? p.registering : p.createSecureAccount}</span>
-                    </button>
-                  </form>
-                )}
-
-                {/* 3. FORGOT PASSWORD VIEW */}
-                {viewMode === 'forgot_password' && (
-                  <form onSubmit={handleForgotPassword} className="space-y-3.5">
-                    <div className="bg-[#0131CD]/15 border border-[#0131CD]/35 p-3 rounded-xl text-xs text-gio-text-secondary leading-relaxed">
-                      {p.forgotHint}
-                    </div>
-
-                    <div>
-                      <label htmlFor="reset-email" className="block text-xs font-semibold text-gio-text-secondary mb-1">
-                        {p.registeredEmailLabel}
-                      </label>
-                      <div className="relative">
-                        <input
-                          ref={initialInputRef}
-                          id="reset-email"
-                          type="email"
-                          autoComplete="email"
-                          required
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="seu.email@exemplo.com"
-                          className="w-full min-h-[44px] pl-9 pr-3 py-2.5 text-sm bg-gio-bg-deep border border-gio-border-strong rounded-xl text-gio-text-primary placeholder:text-gio-text-muted focus:outline-none focus:ring-2 focus:ring-[#7CA0FF] focus:border-transparent transition"
-                        />
-                        <Mail className="w-4 h-4 text-gio-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full min-h-[46px] py-3 px-4 bg-gio-primary hover:bg-gio-primary-hover text-white font-bold text-sm rounded-xl transition shadow-[var(--gio-shadow-primary)] flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
-                    >
-                      <KeyRound className="w-4 h-4" />
-                      <span>{loading ? p.sending : p.sendRecoveryLink}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewMode('login');
-                        setErrorMsg(null);
-                        setSuccessMsg(null);
-                      }}
-                      className="w-full min-h-[40px] py-2 text-xs font-semibold text-gio-text-secondary hover:text-gio-text-primary flex items-center justify-center gap-1.5 transition cursor-pointer"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>{p.backToLogin}</span>
-                    </button>
-                  </form>
-                )}
-
-                {viewMode !== 'forgot_password' && (
-                  <>
-                    <div className="relative my-3">
-                      <div className="absolute inset-0 flex items-center">
-                        <div className="w-full border-t border-gio-border" />
-                      </div>
-                      <div className="relative flex justify-center text-xs uppercase">
-                        <span className="bg-gio-surface-modal px-2 text-gio-text-muted text-[10px] font-bold tracking-wider">
-                          {p.orConnectWith}
-                        </span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={handleGoogleSignIn}
-                      className="w-full min-h-[44px] py-2.5 px-4 bg-gio-surface-elevated hover:bg-gio-surface-interactive text-gio-text-primary border border-gio-border-strong font-semibold text-xs rounded-xl transition flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
-                    >
-                      <User className="w-4 h-4 text-[#7CA0FF]" />
-                      <span>{p.continueWithGoogle}</span>
-                    </button>
-                  </>
-                )}
-
-                <div className="pt-2 text-[11px] text-gio-text-muted flex items-center justify-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#2CE07A] shrink-0" />
-                  <span>{p.firebaseSecurityNote}</span>
-                </div>
-              </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <GioAuthPanel
+              viewMode={viewMode}
+              onChangeViewMode={(next) => {
+                setViewMode(next);
+                setErrorMsg(null);
+                setSuccessMsg(null);
+              }}
+              email={email}
+              onChangeEmail={setEmail}
+              password={password}
+              onChangePassword={setPassword}
+              displayName={displayName}
+              onChangeDisplayName={setDisplayName}
+              showPassword={showPassword}
+              onToggleShowPassword={() => setShowPassword((prev) => !prev)}
+              acceptedTermsAndAge={acceptedTermsAndAge}
+              onChangeAcceptedTermsAndAge={setAcceptedTermsAndAge}
+              loading={loading}
+              pendingMethod={pendingAuthMethod}
+              throttleRemaining={throttleRemaining}
+              lastAuthMethod={lastAuthMethod}
+              errorMsg={errorMsg}
+              successMsg={successMsg}
+              onGoogleSignIn={handleGoogleSignIn}
+              onEmailLogin={handleEmailLogin}
+              onRegister={handleRegister}
+              onForgotPassword={handleForgotPassword}
+              onOpenLegalTab={onOpenLegalTab}
+              onOpenPreferences={() => setGuestTab('preferences')}
+              onClose={onClose}
+              initialInputRef={initialInputRef}
+            />
+          )
         )}
       </div>
       </div>

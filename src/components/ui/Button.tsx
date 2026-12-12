@@ -15,7 +15,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white border border-white/[0.12] shadow-[var(--gio-shadow-primary)]',
+    'bg-[#0866F5] hover:bg-[#0131CD] active:bg-[#01259E] text-white border border-white/[0.14] shadow-[var(--gio-shadow-primary)]',
   secondary:
     'bg-gio-surface-elevated hover:bg-gio-surface-interactive active:bg-gio-bg-deep text-gio-text-primary border border-white/[0.1] hover:border-white/[0.18]',
   success:
@@ -29,14 +29,14 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'px-3 py-1.5 text-xs rounded-lg gap-1.5 min-h-[36px]',
-  md: 'px-4 py-2 text-xs sm:text-sm rounded-lg gap-2 min-h-[42px]',
+  sm: 'px-3.5 py-2 text-xs rounded-lg gap-1.5 min-h-[44px]',
+  md: 'px-4 py-2.5 text-xs sm:text-sm rounded-lg gap-2 min-h-[44px]',
   lg: 'px-5 py-3 text-sm sm:text-base rounded-xl gap-2 min-h-[48px]',
 };
 
 const ICON_SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'p-2 rounded-lg min-w-[36px] min-h-[36px]',
-  md: 'p-2.5 rounded-lg min-w-[42px] min-h-[42px]',
+  sm: 'p-2.5 rounded-lg min-w-[44px] min-h-[44px]',
+  md: 'p-2.5 rounded-lg min-w-[44px] min-h-[44px]',
   lg: 'p-3 rounded-xl min-w-[48px] min-h-[48px]',
 };
 
@@ -63,7 +63,7 @@ export const Button: React.FC<ButtonProps> = ({
       aria-busy={loading}
       className={[
         'inline-flex items-center justify-center font-semibold whitespace-nowrap shrink-0 select-none gio-transition cursor-pointer',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA]',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00A9FF]',
         'active:scale-[0.985] disabled:active:scale-100',
         isDisabled
           ? 'bg-[var(--gio-disabled-bg)] text-[var(--gio-disabled-text)] border border-[var(--gio-disabled-border)] shadow-none cursor-not-allowed opacity-70'
@@ -77,7 +77,11 @@ export const Button: React.FC<ButtonProps> = ({
       {...rest}
     >
       {loading ? (
-        <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+        <Loader2
+          className="w-4 h-4 animate-spin shrink-0"
+          data-functional-spinner="true"
+          aria-hidden="true"
+        />
       ) : (
         leftIcon && <span className="shrink-0 inline-flex items-center">{leftIcon}</span>
       )}

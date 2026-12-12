@@ -1,6 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { OverlayPortal } from './ui/OverlayPortal';
-import { X, Video, Play, Sparkles, Trophy } from 'lucide-react';
+import { useModalFocusTrap } from './ui/useModalFocusTrap';
+import { GIO_EASE, GIO_REDUCED_TRANSITION } from './ui/motion/motionTokens';
+import { X, Video, Play, Sparkles, Trophy, Loader2 } from 'lucide-react';
 import {
   ComputedRaffle,
   RaffleSettings,
@@ -48,37 +51,68 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
   const [backgroundMode, setBackgroundMode] = useState<'transparent' | 'green' | 'dark'>('transparent');
   const [showControls, setShowControls] = useState(true);
   const [prizeImgFailed, setPrizeImgFailed] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     setPrizeImgFailed(false);
   }, [settings.prizeImage]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      } else if (e.code === 'Space' && !isDrawing && computed.eligibleTickets.length > 0) {
+  useModalFocusTrap({
+    isOpen,
+    onClose,
+    containerRef: dialogRef,
+    closeOnEscape: true,
+    onTopKeyDown: (e) => {
+      if (e.code === 'Space' && !isDrawing && computed.eligibleTickets.length > 0) {
+        const target = e.target as HTMLElement | null;
+        if (target && (target.tagName === 'BUTTON' || target.tagName === 'INPUT')) {
+          return;
+        }
         e.preventDefault();
         onDraw();
       }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isDrawing, computed.eligibleTickets.length, onClose, onDraw]);
-
-  if (!isOpen) return null;
+    },
+  });
 
   const bgStyle =
     backgroundMode === 'transparent'
       ? 'bg-transparent'
       : backgroundMode === 'green'
       ? 'bg-[#00b140]'
-      : 'bg-[#050D20]/96';
+      : 'bg-[#050D20]/94 backdrop-blur-md';
 
   return (
     <OverlayPortal isOpen={isOpen}>
-      <div className={`fixed inset-0 z-[100] gio-min-h-dvh flex flex-col justify-between gap-4 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain ${bgStyle} select-none`}>
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="obs-overlay-dialog"
+            ref={dialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={descriptionId}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0, transition: { duration: 0.08 } }
+                : { opacity: 0, scale: 0.985, transition: { duration: 0.16, ease: GIO_EASE.out } }
+            }
+            transition={
+              prefersReducedMotion
+                ? GIO_REDUCED_TRANSITION
+                : { duration: 0.2, ease: GIO_EASE.out }
+            }
+            className={`fixed inset-0 z-[100] gio-min-h-dvh max-h-[100dvh] flex flex-col justify-between gap-4 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain ${bgStyle} select-none focus:outline-none will-change-transform`}
+          >
+            <p id={descriptionId} className="sr-only">
+              Overlay de transmissão ao vivo compatível com OBS Studio com modos transparente, chroma verde e escuro.
+            </p>
       {/* Streamer Controls Bar */}
       <div
         className={`flex flex-wrap items-center justify-between gap-2 max-w-4xl mx-auto w-full p-2.5 rounded-xl bg-gio-surface/95 border border-gio-border text-xs text-white backdrop-blur-md transition-opacity duration-300 ${
@@ -86,8 +120,8 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
         }`}
       >
         <div className="flex items-center gap-2 min-w-0 gio-icon-nav">
-          <Video className="w-4 h-4 text-[#7CA0FF] shrink-0" />
-          <span className="font-bold truncate">GIO DA SORTE · Overlay OBS Studio</span>
+          <Video className="w-4 h-4 text-[#00A9FF] shrink-0" aria-hidden="true" />
+          <span id={titleId} className="font-bold truncate">GIO DA SORTE · Overlay OBS Studio</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -197,9 +231,18 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
 
           {/* Winner Details */}
           {latestWinner && !isDrawing ? (
-            <div className="gio-gradient-primary text-white p-3 gio-concentric-inner shadow-[var(--gio-shadow-primary)] space-y-0.5 animate-in zoom-in-95 border border-white/20">
-              <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#35D07F] flex items-center justify-center gap-1">
-                <Trophy className="w-3.5 h-3.5 text-[#35D07F]" />
+            <motion.div
+              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95 }}
+              animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+              transition={
+                prefersReducedMotion
+                  ? GIO_REDUCED_TRANSITION
+                  : { duration: 0.2, ease: GIO_EASE.out }
+              }
+              className="gio-gradient-primary text-white p-3 gio-concentric-inner shadow-[var(--gio-shadow-primary)] space-y-0.5 border border-white/20"
+            >
+              <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#20C997] flex items-center justify-center gap-1">
+                <Trophy className="w-3.5 h-3.5 text-[#20C997]" aria-hidden="true" />
                 <span>Ganhador(a)</span>
               </div>
               <div title={latestWinner.name} className="text-xl sm:text-2xl font-display font-black truncate">
@@ -208,7 +251,7 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
               <div className="text-[11px] font-bold text-white/85">
                 Bilhete #{latestWinner.number}
               </div>
-            </div>
+            </motion.div>
           ) : (
             <div className="text-xs text-gio-text-secondary">
               {isDrawing ? 'Sorteando ao vivo...' : 'Pressione Espaço ou clique abaixo'}
@@ -238,12 +281,16 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
             >
               {isDrawing ? (
                 <>
-                  <Sparkles className="w-4 h-4 animate-spin" />
+                  <Loader2
+                    data-functional-spinner="true"
+                    className="w-4 h-4 animate-spin"
+                    aria-hidden="true"
+                  />
                   <span>Sorteando...</span>
                 </>
               ) : (
                 <>
-                  <Play className="w-4 h-4 fill-white" />
+                  <Play className="w-4 h-4 fill-white" aria-hidden="true" />
                   <span>SORTEAR AO VIVO</span>
                 </>
               )}
@@ -255,7 +302,9 @@ export const ObsOverlayModal: React.FC<ObsOverlayModalProps> = ({
       <div className="text-center text-[10px] text-gio-text-muted">
         Dica para o OBS: crie uma fonte de navegador com o tamanho 800x600 e ative a transparência.
       </div>
-      </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </OverlayPortal>
   );
 };

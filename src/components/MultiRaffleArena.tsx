@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { DrawMode, RaffleSettings, RaffleWorkspace, Winner } from '../types';
 import { computeRaffle } from '../utils/raffle';
 import { getDynamicTicketFontClass } from '../utils/ticketSizing';
 import { triggerHaptic } from '../utils/haptics';
+import { useLanguage } from '../i18n/LanguageContext';
+import { useGuardedAction } from '../utils/clipboardFeedback';
+import { getStage3Feedback } from '../utils/feedbackI18n';
+import { IconSwap, MaskedRevealImage, useToast } from './ui/motion';
 import {
   Dices,
   Trophy,
@@ -64,8 +68,31 @@ export const MultiRaffleArena: React.FC<MultiRaffleArenaProps> = ({
   onOpenVictoryCard,
   onOpenCertificate,
 }) => {
+  const { locale } = useLanguage();
+  const fb = getStage3Feedback(locale);
+  const toast = useToast();
+  const { runGuarded, isBusy } = useGuardedAction(300);
+
   const [drafts, setDrafts] = useState<Record<string, QuickAddDraft>>({});
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [duplicatedId, setDuplicatedId] = useState<string | null>(null);
+  const [addedRoomId, setAddedRoomId] = useState<string | null>(null);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((id) => clearTimeout(id));
+    };
+  }, []);
+
+  const flashFlag = (setter: React.Dispatch<React.SetStateAction<string | null>>, id: string) => {
+    setter(id);
+    const timer = setTimeout(() => {
+      setter((prev) => (prev === id ? null : prev));
+    }, 1800);
+    timersRef.current.push(timer);
+  };
 
   const computedMap = raffles.map((raffle) => ({
     raffle,
@@ -80,18 +107,38 @@ export const MultiRaffleArena: React.FC<MultiRaffleArenaProps> = ({
   ).length;
   const anyDrawing = raffles.some((r) => drawStates[r.id]?.isDrawing);
 
-  const handleQuickAddSubmit = (e: React.FormEvent, raffle: RaffleWorkspace) => {
+  const handleQuickAddSubmit = async (e: React.FormEvent, raffle: RaffleWorkspace) => {
     e.preventDefault();
     const draft = drafts[raffle.id] || { name: '', coins: String(raffle.settings.rate || 100) };
     const cleanName = draft.name.trim();
     const numericCoins = Math.max(0, Math.floor(Number(draft.coins) || raffle.settings.rate || 100));
     if (!cleanName) return;
 
-    onAddParticipantToRaffle(raffle.id, cleanName, numericCoins);
-    setDrafts((prev) => ({
-      ...prev,
-      [raffle.id]: { name: '', coins: String(raffle.settings.rate || 100) },
-    }));
+    await runGuarded(`quick-add-${raffle.id}`, () => {
+      onAddParticipantToRaffle(raffle.id, cleanName, numericCoins);
+      setDrafts((prev) => ({
+        ...prev,
+        [raffle.id]: { name: '', coins: String(raffle.settings.rate || 100) },
+      }));
+      flashFlag(setAddedRoomId, raffle.id);
+      toast.success(fb.participantAdded(cleanName, numericCoins));
+    });
+  };
+
+  const handleDuplicate = async (raffle: RaffleWorkspace) => {
+    await runGuarded(`dup-${raffle.id}`, () => {
+      triggerHaptic('light');
+      onDuplicateRaffle(raffle.id);
+      flashFlag(setDuplicatedId, raffle.id);
+      toast.success(fb.roomDuplicated(raffle.name));
+    });
+  };
+
+  const handleClearWinners = async (raffle: RaffleWorkspace) => {
+    await runGuarded(`clear-${raffle.id}`, () => {
+      onClearRaffleWinners(raffle.id);
+      toast.info(fb.roomWinnersCleared(raffle.name));
+    });
   };
 
   return (
@@ -169,7 +216,7 @@ export const MultiRaffleArena: React.FC<MultiRaffleArenaProps> = ({
       </div>
 
       {/* Multi-Raffle Simultaneous Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
         {computedMap.map(({ raffle, computed }) => {
           const slot = drawStates[raffle.id] || {
             isDrawing: false,
@@ -196,13 +243,15 @@ export const MultiRaffleArena: React.FC<MultiRaffleArenaProps> = ({
                     style={{ backgroundColor: `${raffle.accentColor}22` }}
                   >
                     {raffle.settings.prizeImage ? (
-                      <img
+                      <MaskedRevealImage
                         src={raffle.settings.prizeImage}
                         alt={raffle.name}
+                        containerClassName="w-full h-full"
                         className="w-full h-full object-cover"
+                        fallback={<Trophy className="w-4 h-4" style={{ color: raffle.accentColor }} aria-hidden="true" />}
                       />
                     ) : (
-                      <Trophy className="w-4 h-4" style={{ color: raffle.accentColor }} />
+                      <Trophy className="w-4 h-4" style={{ color: raffle.accentColor }} aria-hidden="true" />
                     )}
                   </div>
                   <div className="min-w-0">
@@ -222,26 +271,42 @@ export const MultiRaffleArena: React.FC<MultiRaffleArenaProps> = ({
                   </div>
                 </div>
 
-                {/* Card Header Controls */}
-                <div className="flex items-center gap-1 shrink-0">
+                {/* Card Header Controls (44px Fitts targets + separation before destructive delete) */}
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => onOpenEdit(raffle)}
                     title="Personalizar cor, foto e regras"
                     aria-label={`Personalizar ${raffle.name}`}
-                    className="h-10 w-10 gio-concentric-inner bg-gio-bg border border-gio-border text-gio-text-secondary hover:text-gio-white hover:border-gio-border-strong flex items-center justify-center gio-transition cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] gio-concentric-inner bg-gio-bg border border-gio-border text-gio-text-secondary hover:text-gio-white hover:border-gio-border-strong flex items-center justify-center gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
                   >
-                    <SlidersHorizontal className="w-3.5 h-3.5 gio-icon-nav" />
+                    <SlidersHorizontal className="w-4 h-4 gio-icon-nav" aria-hidden="true" />
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => onDuplicateRaffle(raffle.id)}
+                    disabled={isBusy(`dup-${raffle.id}`)}
+                    onClick={() => handleDuplicate(raffle)}
                     title="Duplicar sala"
                     aria-label={`Duplicar ${raffle.name}`}
-                    className="h-10 w-10 gio-concentric-inner bg-gio-bg border border-gio-border text-gio-text-secondary hover:text-gio-white hover:border-gio-border-strong flex items-center justify-center gio-transition cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] gio-concentric-inner bg-gio-bg border border-gio-border text-gio-text-secondary hover:text-gio-white hover:border-gio-border-strong flex items-center justify-center gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
                   >
-                    <Copy className="w-3.5 h-3.5 gio-icon-nav" />
+                    <IconSwap iconKey={duplicatedId === raffle.id ? 'dup-done' : 'dup'}>
+                      {duplicatedId === raffle.id ? (
+                        <Check className="w-4 h-4 text-[#20C997]" aria-hidden="true" />
+                      ) : (
+                        <Copy className="w-4 h-4 gio-icon-nav" aria-hidden="true" />
+                      )}
+                    </IconSwap>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenSingle(raffle.id)}
+                    className="min-h-[44px] px-3.5 gio-concentric-inner bg-gio-surface-elevated border border-gio-border hover:border-gio-border-strong text-gio-white text-xs font-semibold flex items-center gap-1.5 gio-transition whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
+                  >
+                    <span>Abrir</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 text-[#00A9FF] gio-icon-nav" aria-hidden="true" />
                   </button>
 
                   {raffles.length > 1 && (
@@ -251,11 +316,12 @@ export const MultiRaffleArena: React.FC<MultiRaffleArenaProps> = ({
                         onClick={() => {
                           onDeleteRaffle(raffle.id);
                           setDeleteConfirmId(null);
+                          toast.info(fb.roomDeleted(raffle.name));
                         }}
                         onBlur={() => setDeleteConfirmId(null)}
-                        className="min-h-[40px] px-2.5 gio-concentric-inner bg-rose-600 text-white text-[11px] font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                        className="ml-1 min-h-[44px] px-3 gio-concentric-inner bg-rose-600 text-white text-xs font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
                       >
-                        <Check className="w-3.5 h-3.5 gio-icon-bold" />
+                        <Check className="w-3.5 h-3.5 gio-icon-bold" aria-hidden="true" />
                         <span>Confirmar</span>
                       </button>
                     ) : (
@@ -264,21 +330,12 @@ export const MultiRaffleArena: React.FC<MultiRaffleArenaProps> = ({
                         onClick={() => setDeleteConfirmId(raffle.id)}
                         title="Excluir sala"
                         aria-label={`Excluir ${raffle.name}`}
-                        className="h-10 w-10 gio-concentric-inner bg-gio-bg border border-gio-border text-gio-text-secondary hover:text-rose-400 hover:border-rose-500/40 flex items-center justify-center gio-transition cursor-pointer"
+                        className="ml-1 min-h-[44px] min-w-[44px] gio-concentric-inner bg-gio-bg border border-gio-border text-gio-text-secondary hover:text-rose-400 hover:border-rose-500/40 flex items-center justify-center gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
                       >
-                        <Trash2 className="w-3.5 h-3.5 gio-icon-nav" />
+                        <Trash2 className="w-4 h-4 gio-icon-nav" aria-hidden="true" />
                       </button>
                     )
                   )}
-
-                  <button
-                    type="button"
-                    onClick={() => onOpenSingle(raffle.id)}
-                    className="min-h-[40px] px-2.5 gio-concentric-inner bg-gio-surface-elevated border border-gio-border hover:border-gio-border-strong text-gio-white text-xs font-semibold flex items-center gap-1 gio-transition whitespace-nowrap cursor-pointer"
-                  >
-                    <span>Abrir</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 text-[#7CA0FF] gio-icon-nav" />
-                  </button>
                 </div>
               </div>
 
@@ -301,7 +358,7 @@ export const MultiRaffleArena: React.FC<MultiRaffleArenaProps> = ({
                         onUpdateRaffleSettings(raffle.id, { currentPrize: e.target.value })
                       }
                       placeholder="Nome do prêmio..."
-                      className="w-full h-9 px-2.5 gio-concentric-inner bg-gio-bg border border-[var(--gio-border-input)] text-xs font-medium text-gio-white placeholder-gio-text-muted focus:outline-none focus:border-[#0131CD] gio-transition"
+                      className="w-full min-h-[44px] px-3 gio-concentric-inner bg-gio-bg border border-[var(--gio-border-input)] text-xs font-medium text-gio-white placeholder-gio-text-muted focus:outline-none focus:border-[#00A9FF] gio-transition"
                     />
                   </div>
 
@@ -323,7 +380,7 @@ export const MultiRaffleArena: React.FC<MultiRaffleArenaProps> = ({
                         const val = Math.max(1, Math.min(1000000000, Math.floor(Number(e.target.value) || 1)));
                         onUpdateRaffleSettings(raffle.id, { rate: val });
                       }}
-                      className="w-full h-9 px-2.5 gio-concentric-inner bg-gio-bg border border-[var(--gio-border-input)] text-xs font-mono tabular-nums text-gio-white focus:outline-none focus:border-[#0131CD] gio-transition"
+                      className="w-full min-h-[44px] px-3 gio-concentric-inner bg-gio-bg border border-[var(--gio-border-input)] text-xs font-mono tabular-nums text-gio-white focus:outline-none focus:border-[#00A9FF] gio-transition"
                     />
                   </div>
 
@@ -340,7 +397,7 @@ export const MultiRaffleArena: React.FC<MultiRaffleArenaProps> = ({
                       onChange={(e) =>
                         onUpdateRaffleSettings(raffle.id, { drawMode: e.target.value as DrawMode })
                       }
-                      className="w-full h-9 px-2 gio-concentric-inner bg-gio-bg border border-[var(--gio-border-input)] text-xs text-gio-white focus:outline-none focus:border-[#0131CD] gio-transition"
+                      className="w-full min-h-[44px] px-2.5 gio-concentric-inner bg-gio-bg border border-[var(--gio-border-input)] text-xs text-gio-white focus:outline-none focus:border-[#00A9FF] gio-transition"
                     >
                       <option value="drum">Tambor</option>
                       <option value="wheel">Roleta</option>
@@ -407,35 +464,35 @@ export const MultiRaffleArena: React.FC<MultiRaffleArenaProps> = ({
                   </div>
 
                   {/* Draw & Winner Actions */}
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {latestWinner && !slot.isDrawing && (
                       <>
                         <button
                           type="button"
                           onClick={() => onOpenCertificate(raffle.id, latestWinner)}
                           title="Gerar Certificado Oficial em PDF"
-                          className="h-10 px-2.5 rounded-xl bg-gio-surface-elevated border border-[rgb(32_201_151/0.25)] hover:border-[#35D07F] text-[#35D07F] text-xs font-semibold flex items-center gap-1.5 gio-transition whitespace-nowrap cursor-pointer"
+                          className="min-h-[44px] px-3 rounded-xl bg-gio-surface-elevated border border-[#20C997]/30 hover:border-[#20C997] text-[#20C997] text-xs font-semibold flex items-center gap-1.5 gio-transition whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
                         >
-                          <FileBadge2 className="w-3.5 h-3.5 gio-icon-nav" />
+                          <FileBadge2 className="w-3.5 h-3.5 gio-icon-nav" aria-hidden="true" />
                           <span>PDF</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => onOpenVictoryCard(raffle.id, latestWinner)}
                           title="Gerar Card Comemorativo"
-                          className="h-10 px-2.5 rounded-xl bg-gio-surface-elevated border border-gio-border hover:border-gio-border-strong text-[#7CA0FF] text-xs font-semibold flex items-center gap-1.5 gio-transition whitespace-nowrap cursor-pointer"
+                          className="min-h-[44px] px-3 rounded-xl bg-gio-surface-elevated border border-gio-border hover:border-gio-border-strong text-[#00A9FF] text-xs font-semibold flex items-center gap-1.5 gio-transition whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
                         >
-                          <Award className="w-3.5 h-3.5 gio-icon-nav" />
+                          <Award className="w-3.5 h-3.5 gio-icon-nav" aria-hidden="true" />
                           <span>Card</span>
                         </button>
                         <button
                           type="button"
-                          onClick={() => onClearRaffleWinners(raffle.id)}
+                          onClick={() => handleClearWinners(raffle)}
                           title="Limpar ganhadores desta sala"
                           aria-label={`Limpar ganhadores de ${raffle.name}`}
-                          className="h-10 w-10 rounded-xl bg-gio-surface border border-gio-border hover:border-gio-border-strong text-gio-text-secondary hover:text-gio-white flex items-center justify-center gio-transition cursor-pointer"
+                          className="min-h-[44px] min-w-[44px] rounded-xl bg-gio-surface border border-gio-border hover:border-gio-border-strong text-gio-text-secondary hover:text-gio-white flex items-center justify-center gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
                         >
-                          <RotateCcw className="w-3.5 h-3.5 gio-icon-nav" />
+                          <RotateCcw className="w-4 h-4 gio-icon-nav" aria-hidden="true" />
                         </button>
                       </>
                     )}
@@ -447,9 +504,9 @@ export const MultiRaffleArena: React.FC<MultiRaffleArenaProps> = ({
                         onDrawRaffle(raffle.id);
                       }}
                       disabled={slot.isDrawing || computed.eligibleTickets.length === 0}
-                      className="h-10 px-4 rounded-full gio-btn-luminous disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 gio-transition whitespace-nowrap cursor-pointer"
+                      className="min-h-[44px] px-4 rounded-full gio-btn-luminous disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 gio-transition whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
                     >
-                      <Dices className="w-4 h-4 gio-icon-bold" />
+                      <Dices className="w-4 h-4 gio-icon-bold" aria-hidden="true" />
                       <span>{slot.isDrawing ? 'Girando...' : 'Sortear'}</span>
                     </button>
                   </div>
@@ -472,7 +529,7 @@ export const MultiRaffleArena: React.FC<MultiRaffleArenaProps> = ({
                       }
                       placeholder="Adicionar participante rápido..."
                       aria-label={`Nome do participante para ${raffle.name}`}
-                      className="flex-1 min-w-0 h-10 px-3 gio-concentric-inner bg-gio-bg border border-[var(--gio-border-input)] text-xs text-gio-white placeholder-gio-text-muted focus:outline-none focus:border-[#0131CD] gio-transition"
+                      className="flex-1 min-w-0 min-h-[44px] px-3 gio-concentric-inner bg-gio-bg border border-[var(--gio-border-input)] text-xs text-gio-white placeholder-gio-text-muted focus:outline-none focus:border-[#00A9FF] gio-transition"
                     />
                     <input
                       type="number"
@@ -487,15 +544,21 @@ export const MultiRaffleArena: React.FC<MultiRaffleArenaProps> = ({
                       }
                       placeholder="Moedas"
                       aria-label={`Moedas para ${raffle.name}`}
-                      className="w-24 h-10 px-2.5 gio-concentric-inner bg-gio-bg border border-[var(--gio-border-input)] text-xs font-mono tabular-nums text-gio-white focus:outline-none focus:border-[#0131CD] gio-transition"
+                      className="w-24 min-h-[44px] px-2.5 gio-concentric-inner bg-gio-bg border border-[var(--gio-border-input)] text-xs font-mono tabular-nums text-gio-white focus:outline-none focus:border-[#00A9FF] gio-transition"
                     />
                   </div>
                   <button
                     type="submit"
-                    disabled={!draft.name.trim()}
-                    className="h-10 px-3.5 gio-concentric-inner bg-gio-surface-elevated border border-gio-border hover:border-gio-border-strong disabled:opacity-40 disabled:cursor-not-allowed text-gio-white text-xs font-semibold flex items-center justify-center gap-1.5 gio-transition whitespace-nowrap cursor-pointer"
+                    disabled={!draft.name.trim() || isBusy(`quick-add-${raffle.id}`)}
+                    className="min-h-[44px] px-4 gio-concentric-inner bg-gio-surface-elevated border border-gio-border hover:border-gio-border-strong disabled:opacity-40 disabled:cursor-not-allowed text-gio-white text-xs font-semibold flex items-center justify-center gap-1.5 gio-transition whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
                   >
-                    <UserPlus className="w-3.5 h-3.5 text-[#7CA0FF] gio-icon-nav" />
+                    <IconSwap iconKey={addedRoomId === raffle.id ? 'added' : 'add'}>
+                      {addedRoomId === raffle.id ? (
+                        <Check className="w-3.5 h-3.5 text-[#20C997]" aria-hidden="true" />
+                      ) : (
+                        <UserPlus className="w-3.5 h-3.5 text-[#00A9FF] gio-icon-nav" aria-hidden="true" />
+                      )}
+                    </IconSwap>
                     <span>Incluir</span>
                   </button>
                 </form>

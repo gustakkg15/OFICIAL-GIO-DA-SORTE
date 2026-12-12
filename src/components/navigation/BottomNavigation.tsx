@@ -37,7 +37,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = React.memo(({
     >
       <div
         data-onboarding="nav-bottom-bar"
-        className="pointer-events-auto relative max-w-md mx-auto rounded-2xl bg-[#11141C]/96 backdrop-blur-md border border-white/[0.12] shadow-[var(--gio-shadow-lg)] px-1.5 py-1.5"
+        className="pointer-events-auto relative max-w-md mx-auto rounded-2xl bg-[#050D20]/94 backdrop-blur-md border border-white/[0.12] shadow-[var(--gio-shadow-lg)] px-1.5 py-1.5"
       >
         <div className="grid grid-cols-5 items-center gap-0.5">
           <button
@@ -48,14 +48,14 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = React.memo(({
             }}
             aria-current={isHomeActive ? 'page' : undefined}
             className={[
-              'min-h-[48px] min-w-0 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight gio-transition active:scale-[0.96] cursor-pointer',
+              'min-h-[48px] min-w-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight gio-transition active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]',
               isHomeActive
-                ? 'bg-white/[0.1] text-white font-semibold'
+                ? 'bg-[#0866F5]/18 text-white font-semibold'
                 : 'text-gio-text-secondary hover:text-gio-text-primary font-medium',
             ].join(' ')}
           >
             <Home
-              className={`w-[18px] h-[18px] shrink-0 ${isHomeActive ? 'text-[#60A5FA]' : ''}`}
+              className={`w-[18px] h-[18px] shrink-0 ${isHomeActive ? 'text-[#00A9FF]' : ''}`}
               aria-hidden="true"
             />
             <span className="truncate max-w-full px-0.5">{t.nav.home}</span>
@@ -69,14 +69,14 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = React.memo(({
             }}
             aria-current={isSorteiosActive ? 'page' : undefined}
             className={[
-              'min-h-[48px] min-w-0 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight gio-transition active:scale-[0.96] cursor-pointer',
+              'min-h-[48px] min-w-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight gio-transition active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]',
               isSorteiosActive
-                ? 'bg-white/[0.1] text-white font-semibold'
+                ? 'bg-[#0866F5]/18 text-white font-semibold'
                 : 'text-gio-text-secondary hover:text-gio-text-primary font-medium',
             ].join(' ')}
           >
             <Layers
-              className={`w-[18px] h-[18px] shrink-0 ${isSorteiosActive ? 'text-[#60A5FA]' : ''}`}
+              className={`w-[18px] h-[18px] shrink-0 ${isSorteiosActive ? 'text-[#00A9FF]' : ''}`}
               aria-hidden="true"
             />
             <span className="truncate max-w-full px-0.5">{t.nav.raffles}</span>
@@ -87,7 +87,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = React.memo(({
               type="button"
               onClick={onOpenCreate}
               aria-label={t.hero.newRaffle}
-              className="w-11 h-11 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] border border-white/[0.14] text-white flex items-center justify-center shadow-[var(--gio-shadow-primary)] active:scale-[0.95] gio-transition cursor-pointer shrink-0"
+              className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-gradient-to-br from-[#0866F5] to-[#00A9FF] hover:brightness-110 border border-white/[0.18] text-white flex items-center justify-center shadow-[var(--gio-shadow-primary)] active:scale-[0.95] gio-transition cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
             >
               <Plus className="w-5 h-5 stroke-[2.5]" aria-hidden="true" />
             </button>
@@ -99,14 +99,14 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = React.memo(({
             onClick={() => onSelectTab('stats')}
             aria-current={isStatsActive ? 'page' : undefined}
             className={[
-              'min-h-[48px] min-w-0 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight gio-transition active:scale-[0.96] cursor-pointer',
+              'min-h-[48px] min-w-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight gio-transition active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]',
               isStatsActive
-                ? 'bg-white/[0.1] text-white font-semibold'
+                ? 'bg-[#0866F5]/18 text-white font-semibold'
                 : 'text-gio-text-secondary hover:text-gio-text-primary font-medium',
             ].join(' ')}
           >
             <BarChart3
-              className={`w-[18px] h-[18px] shrink-0 ${isStatsActive ? 'text-[#60A5FA]' : ''}`}
+              className={`w-[18px] h-[18px] shrink-0 ${isStatsActive ? 'text-[#00A9FF]' : ''}`}
               aria-hidden="true"
             />
             <span className="truncate max-w-full px-0.5">{t.nav.chances}</span>
@@ -117,7 +117,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = React.memo(({
             data-onboarding="nav-bottom-account"
             onClick={onOpenAccount}
             aria-label={t.nav.manageAccount}
-            className="min-h-[48px] min-w-0 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight font-medium text-gio-text-secondary hover:text-gio-text-primary gio-transition active:scale-[0.96] cursor-pointer"
+            className="min-h-[48px] min-w-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight font-medium text-gio-text-secondary hover:text-gio-text-primary gio-transition active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
           >
             <User className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
             <span className="truncate max-w-full px-0.5">{t.nav.account}</span>

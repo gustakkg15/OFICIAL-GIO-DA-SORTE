@@ -1,9 +1,11 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createCommentRaffleRouter } from './server/commentRaffle/router';
 import { createPublicRaffleRouter } from './server/publicRaffle/router';
+import { EPHEMERAL_QUERY_PARAMS, isKnownPublicPath } from './src/seo/routeRegistry';
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
@@ -20,6 +22,122 @@ export const CSP_DIRECTIVES = [
   "base-uri 'self'",
   "form-action 'self'",
 ].join('; ');
+
+const SEO_STATIC_FILES: ReadonlyArray<{
+  route: string;
+  filename: string;
+  contentType: string;
+}> = [
+  { route: '/robots.txt', filename: 'robots.txt', contentType: 'text/plain; charset=utf-8' },
+  { route: '/sitemap.xml', filename: 'sitemap.xml', contentType: 'application/xml; charset=utf-8' },
+  { route: '/llms.txt', filename: 'llms.txt', contentType: 'text/plain; charset=utf-8' },
+];
+
+const NOT_FOUND_HTML = `<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Página não encontrada | GIO DA SORTE</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0A0B0F; color: #F2F3F5; font-family: system-ui, -apple-system, sans-serif; padding: 24px; }
+      main { max-width: 440px; text-align: center; background: #12151E; border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 32px 24px; }
+      h1 { margin: 0 0 12px; font-size: 24px; }
+      p { margin: 0 0 24px; color: #A0A8B8; line-height: 1.5; font-size: 15px; }
+      a { display: inline-block; padding: 12px 20px; border-radius: 10px; background: #10B981; color: #04130D; font-weight: 700; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>404 — Página não encontrada</h1>
+      <p>O endereço acessado não existe no GIO DA SORTE. Volte para a mesa principal para realizar ou consultar sorteios.</p>
+      <a href="/">Ir para o GIO DA SORTE</a>
+    </main>
+  </body>
+</html>`;
+
+export function createSeoStaticRouter(primaryDir: string, fallbackDir?: string): express.Router {
+  const router = express.Router();
+
+  for (const entry of SEO_STATIC_FILES) {
+    router.get(entry.route, (_req, res) => {
+      const primaryPath = path.join(primaryDir, entry.filename);
+      const fallbackPath = fallbackDir ? path.join(fallbackDir, entry.filename) : null;
+      const targetPath = fs.existsSync(primaryPath)
+        ? primaryPath
+        : fallbackPath && fs.existsSync(fallbackPath)
+          ? fallbackPath
+          : null;
+
+      if (!targetPath) {
+        res.status(404).type('text/plain; charset=utf-8').send('Not Found');
+        return;
+      }
+
+      res.setHeader('Content-Type', entry.contentType);
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.sendFile(targetPath);
+    });
+  }
+
+  return router;
+}
+
+function hasEphemeralQueryOnRequest(req: express.Request): boolean {
+  const query = req.query || {};
+  return EPHEMERAL_QUERY_PARAMS.some((key) => {
+    const val = query[key];
+    return typeof val === 'string' && val.trim().length > 0;
+  });
+}
+
+export function createProductionFrontendRouter(distDir: string): express.Router {
+  const router = express.Router();
+  const assetsPrefix = path.resolve(distDir, 'assets') + path.sep;
+
+  router.use(
+    express.static(distDir, {
+      index: false,
+      setHeaders(res, filePath) {
+        const resolved = path.resolve(filePath);
+        if (resolved.startsWith(assetsPrefix)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          return;
+        }
+        if (
+          resolved.endsWith('.html') ||
+          resolved.endsWith('sw.js') ||
+          resolved.endsWith('registerSW.js') ||
+          resolved.endsWith('.webmanifest')
+        ) {
+          res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+          return;
+        }
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+      },
+    })
+  );
+
+  router.get('*', (req, res) => {
+    if (isKnownPublicPath(req.path)) {
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      if (hasEphemeralQueryOnRequest(req)) {
+        res.setHeader('X-Robots-Tag', 'noindex, follow');
+      }
+      res.sendFile(path.join(distDir, 'index.html'));
+      return;
+    }
+
+    res.status(404);
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(NOT_FOUND_HTML);
+  });
+
+  return router;
+}
 
 // Defensive HTTP security headers (never sets X-Frame-Options to preserve preview iframe compatibility)
 export function securityHeadersMiddleware(
@@ -107,6 +225,12 @@ export async function createAppServer() {
     res.status(404).json({ error: 'API_ROUTE_NOT_FOUND', message: 'Endpoint não encontrado.' });
   });
 
+  const publicDir = path.resolve(process.cwd(), 'public');
+  const distDir = path.resolve(process.cwd(), 'dist');
+
+  // Serve canonical crawl/discovery files explicitly before Vite/SPA middleware
+  app.use(createSeoStaticRouter(IS_PRODUCTION ? distDir : publicDir, publicDir));
+
   if (!IS_PRODUCTION) {
     // Prevent browsers from serving a stale cached /@vite/client module
     app.use('/@vite/client', (_req, res, next) => {
@@ -126,11 +250,7 @@ export async function createAppServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
+    app.use(createProductionFrontendRouter(distDir));
   }
 
   app.use(standardizedErrorMiddleware);

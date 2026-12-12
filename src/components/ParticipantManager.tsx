@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useRef, useMemo, useEffect, lazy, Suspense } from 'react';
 import {
   UserPlus,
   FileSpreadsheet,
@@ -12,6 +12,7 @@ import {
   FlaskConical,
   Download,
   CheckCircle2,
+  ChevronDown,
   X,
 } from 'lucide-react';
 import { Participant, RaffleSettings, ComputedRaffle, Winner } from '../types';
@@ -27,7 +28,16 @@ import {
 } from '../utils/csvImport';
 import { validateTextUploadContent } from '../utils/security';
 import { playCoinChime } from '../utils/audio';
+import { useLanguage } from '../i18n/LanguageContext';
+import { useGuardedAction } from '../utils/clipboardFeedback';
+import { getStage3Feedback } from '../utils/feedbackI18n';
+import {
+  DEFAULT_PARTICIPANT_BATCH_SIZE,
+  formatTicketRanges,
+  sliceProgressiveList,
+} from '../utils/progressiveList';
 import { Alert, Badge, Button, Card } from './ui';
+import { CollapsibleSection, IconSwap, useToast } from './ui/motion';
 
 const ParticipantImportModal = lazy(() =>
   import('./ParticipantImportModal').then((m) => ({ default: m.ParticipantImportModal }))
@@ -61,11 +71,28 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
   onBulkAdd,
   onSetParticipants,
 }) => {
+  const { locale } = useLanguage();
+  const fb = getStage3Feedback(locale);
+  const toast = useToast();
+  const { runGuarded, isBusy } = useGuardedAction(300);
+
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isTestGeneratorOpen, setIsTestGeneratorOpen] = useState(false);
   const [nameInput, setNameInput] = useState('');
   const [coinsInput, setCoinsInput] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState<{ text: string; type: 'success' | 'warn' | 'error' } | null>(null);
+  const [justAddedSingle, setJustAddedSingle] = useState(false);
+  const [justDownloadedSample, setJustDownloadedSample] = useState(false);
+  const [expandedParticipantIds, setExpandedParticipantIds] = useState<Record<string, boolean>>({});
+  const [visibleCount, setVisibleCount] = useState<number>(DEFAULT_PARTICIPANT_BATCH_SIZE);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((id) => clearTimeout(id));
+    };
+  }, []);
 
   const [isBulkOpen, setIsBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState('');
@@ -86,7 +113,17 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
 
   const [isConfirmingClear, setIsConfirmingClear] = useState(false);
 
+  // Reset progressive list window cleanly when search or sort changes
+  useEffect(() => {
+    setVisibleCount(DEFAULT_PARTICIPANT_BATCH_SIZE);
+  }, [filterQuery, sortBy]);
+
   const wonIds = useMemo(() => new Set(winners.map((w) => w.participantId)), [winners]);
+
+  const totalAccumulatedCoins = useMemo(
+    () => participants.reduce((acc, p) => acc + p.coins, 0),
+    [participants]
+  );
 
   const isUsingSampleData = useMemo(() => {
     if (participants.length !== INITIAL_SAMPLE_PARTICIPANTS.length) return false;
@@ -96,7 +133,22 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
 
   const showFeedback = (text: string, type: 'success' | 'warn' | 'error' = 'success') => {
     setFeedbackMsg({ text, type });
-    setTimeout(() => setFeedbackMsg(null), 4000);
+    if (type === 'error') {
+      toast.error(text);
+    } else if (type === 'warn') {
+      toast.warning(text);
+    } else {
+      toast.success(text);
+    }
+    const timer = setTimeout(() => setFeedbackMsg(null), 4000);
+    timersRef.current.push(timer);
+  };
+
+  const toggleParticipantDetails = (participantId: string) => {
+    setExpandedParticipantIds((prev) => ({
+      ...prev,
+      [participantId]: !prev[participantId],
+    }));
   };
 
   const csvResult: CsvImportResult | null = useMemo(() => {
@@ -121,7 +173,7 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
     }
   };
 
-  const handleSingleSubmit = (e: React.FormEvent) => {
+  const handleSingleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = nameInput.trim();
     const parsedCoins = parseInt(coinsInput, 10);
@@ -135,14 +187,19 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
       return;
     }
 
-    onAddParticipant(cleanName, parsedCoins);
-    playCoinChime();
-    showFeedback(`${cleanName} adicionado(a) com ${parsedCoins} moedas.`);
-    setNameInput('');
-    setCoinsInput('');
+    await runGuarded('add-single', () => {
+      onAddParticipant(cleanName, parsedCoins);
+      playCoinChime();
+      setJustAddedSingle(true);
+      const timer = setTimeout(() => setJustAddedSingle(false), 1400);
+      timersRef.current.push(timer);
+      showFeedback(fb.participantAdded(cleanName, parsedCoins));
+      setNameInput('');
+      setCoinsInput('');
+    });
   };
 
-  const handleBulkSubmit = () => {
+  const handleBulkSubmit = async () => {
     if (!bulkText.trim()) {
       showFeedback('Cole os dados no campo de texto.', 'warn');
       return;
@@ -154,11 +211,13 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
       return;
     }
 
-    onBulkAdd(parsed, false);
-    playCoinChime();
-    showFeedback(`${parsed.length} participantes processados com sucesso!`);
-    setBulkText('');
-    setIsBulkOpen(false);
+    await runGuarded('add-bulk', () => {
+      onBulkAdd(parsed, false);
+      playCoinChime();
+      showFeedback(fb.participantsBulkAdded(parsed.length));
+      setBulkText('');
+      setIsBulkOpen(false);
+    });
   };
 
   const handleCsvFileSelected = async (file: File) => {
@@ -220,38 +279,52 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
     }
   };
 
-  const handleConfirmCsvImport = () => {
+  const handleConfirmCsvImport = async () => {
     if (!csvResult || csvResult.participants.length === 0) {
       setCsvError('Nenhum participante válido encontrado para importar.');
+      toast.warning('Nenhum participante válido encontrado para importar.');
       return;
     }
     if (csvResult.nameColIdx === csvResult.coinsColIdx) {
       setCsvError('Selecione colunas diferentes para Nome e Moedas.');
+      toast.warning('Selecione colunas diferentes para Nome e Moedas.');
       return;
     }
 
     const importedCount = csvResult.participants.length;
     const skippedCount = csvResult.skippedRows.length;
-    onBulkAdd(csvResult.participants, replaceOnImport);
-    playCoinChime();
-    showFeedback(
-      skippedCount > 0
-        ? `${importedCount} participantes importados do CSV (${skippedCount} linha${skippedCount === 1 ? '' : 's'} ignorada${skippedCount === 1 ? '' : 's'}).`
-        : `${importedCount} participante${importedCount === 1 ? '' : 's'} importado${importedCount === 1 ? '' : 's'} do CSV com sucesso!`
-    );
-    resetCsvImportState();
-    setIsCsvImportOpen(false);
+    await runGuarded('confirm-csv-import', () => {
+      onBulkAdd(csvResult.participants, replaceOnImport);
+      playCoinChime();
+      showFeedback(
+        skippedCount > 0
+          ? `${importedCount} participantes importados do CSV (${skippedCount} linha${skippedCount === 1 ? '' : 's'} ignorada${skippedCount === 1 ? '' : 's'}).`
+          : `${importedCount} participante${importedCount === 1 ? '' : 's'} importado${importedCount === 1 ? '' : 's'} do CSV com sucesso!`
+      );
+      resetCsvImportState();
+      setIsCsvImportOpen(false);
+    });
   };
 
-  const handleDownloadSampleCsv = () => {
-    const content = generateSampleCsvContent();
-    const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'modelo_participantes_gio_da_sorte.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleDownloadSampleCsv = async () => {
+    await runGuarded('download-sample-csv', () => {
+      try {
+        const content = generateSampleCsvContent();
+        const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'modelo_participantes_gio_da_sorte.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        setJustDownloadedSample(true);
+        const timer = setTimeout(() => setJustDownloadedSample(false), 1800);
+        timersRef.current.push(timer);
+        toast.success(fb.csvSampleDownloaded);
+      } catch {
+        toast.error(fb.exportError);
+      }
+    });
   };
 
   const filteredAllocations = useMemo(() => {
@@ -270,6 +343,11 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
     return list;
   }, [computed.allocations, filterQuery, sortBy]);
 
+  const progressiveSlice = useMemo(
+    () => sliceProgressiveList(filteredAllocations, visibleCount, DEFAULT_PARTICIPANT_BATCH_SIZE),
+    [filteredAllocations, visibleCount]
+  );
+
   const isCapacityExceeded = computed.usedCount >= settings.total;
 
   return (
@@ -278,20 +356,23 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
       <Card variant="default" padding="md" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
-            <UserPlus className="w-4 h-4 text-[#60A5FA]" />
+            <UserPlus className="w-4 h-4 text-[#00A9FF]" aria-hidden="true" />
             <h2 className="font-display font-bold text-base sm:text-lg text-gio-text-primary">
               Adicionar Participante
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setIsTestGeneratorOpen(true)}
-              className="min-h-[36px] text-xs font-medium px-2.5 py-1.5 rounded-lg bg-gio-bg-deep border border-white/[0.08] text-gio-text-secondary hover:text-gio-text-primary hover:border-white/[0.16] gio-transition inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.985] cursor-pointer"
+              onClick={() => {
+                setIsImportModalOpen(false);
+                setIsTestGeneratorOpen(true);
+              }}
+              className="min-h-[44px] text-xs font-medium px-3 py-2 rounded-lg bg-gio-bg-deep border border-white/[0.1] text-gio-text-secondary hover:text-gio-text-primary hover:border-white/[0.18] gio-transition inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.985] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
               title="Gerar participantes fictícios para testar o sorteio"
             >
-              <FlaskConical className="w-3.5 h-3.5 shrink-0 text-gio-text-muted" aria-hidden="true" />
+              <FlaskConical className="w-3.5 h-3.5 shrink-0 text-[#8B7CFF]" aria-hidden="true" />
               <span>Teste</span>
             </button>
             <button
@@ -300,10 +381,12 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
                 setIsBulkOpen((prev) => !prev);
                 setIsCsvImportOpen(false);
               }}
-              className={`min-h-[36px] text-xs font-medium px-2.5 py-1.5 rounded-lg border gio-transition whitespace-nowrap cursor-pointer ${
+              aria-expanded={isBulkOpen}
+              aria-controls="participant-bulk-panel"
+              className={`min-h-[44px] text-xs font-medium px-3 py-2 rounded-lg border gio-transition whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF] ${
                 isBulkOpen
-                  ? 'bg-[#2563EB] border-[#3B82F6]/60 text-white font-semibold'
-                  : 'bg-gio-bg-deep border-white/[0.08] text-gio-text-secondary hover:text-gio-text-primary hover:border-white/[0.16]'
+                  ? 'bg-[#0866F5] border-[#00A9FF]/60 text-white font-semibold'
+                  : 'bg-gio-bg-deep border-white/[0.1] text-gio-text-secondary hover:text-gio-text-primary hover:border-white/[0.18]'
               }`}
             >
               {isBulkOpen ? 'Fechar Lista' : 'Colar Lista'}
@@ -315,23 +398,30 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
                 setIsBulkOpen(false);
               }}
               aria-expanded={isCsvImportOpen}
-              className={`min-h-[36px] text-xs font-medium px-2.5 py-1.5 rounded-lg border gio-transition inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.985] cursor-pointer ${
+              aria-controls="participant-csv-panel"
+              className={`min-h-[44px] text-xs font-medium px-3 py-2 rounded-lg border gio-transition inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.985] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF] ${
                 isCsvImportOpen
-                  ? 'bg-[#16A34A] border-[#22C55E]/60 text-white font-semibold'
-                  : 'bg-gio-bg-deep border-white/[0.08] text-gio-text-secondary hover:text-gio-text-primary hover:border-white/[0.16]'
+                  ? 'bg-[#20C997] border-[#20C997]/70 text-[#050D20] font-bold'
+                  : 'bg-gio-bg-deep border-white/[0.1] text-gio-text-secondary hover:text-gio-text-primary hover:border-white/[0.18]'
               }`}
               title="Enviar arquivo .CSV com colunas de nome e moedas"
             >
-              <FileUp className="w-3.5 h-3.5 shrink-0 text-[#4ADE80]" aria-hidden="true" />
+              <FileUp
+                className={`w-3.5 h-3.5 shrink-0 ${isCsvImportOpen ? 'text-[#050D20]' : 'text-[#20C997]'}`}
+                aria-hidden="true"
+              />
               <span>{isCsvImportOpen ? 'Fechar CSV' : 'CSV'}</span>
             </button>
             <button
               type="button"
-              onClick={() => setIsImportModalOpen(true)}
+              onClick={() => {
+                setIsTestGeneratorOpen(false);
+                setIsImportModalOpen(true);
+              }}
               title="Importar arquivo .xlsx, .csv, .txt ou .json"
-              className="min-h-[36px] text-xs font-medium px-2.5 py-1.5 rounded-lg bg-gio-surface-elevated border border-white/[0.12] text-gio-text-primary hover:bg-gio-surface-interactive gio-transition inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.985] cursor-pointer"
+              className="min-h-[44px] text-xs font-medium px-3 py-2 rounded-lg bg-gio-surface-elevated border border-white/[0.12] text-gio-text-primary hover:bg-gio-surface-interactive gio-transition inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.985] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0 text-[#60A5FA]" aria-hidden="true" />
+              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0 text-[#00A9FF]" aria-hidden="true" />
               <span>Importar Arquivo</span>
             </button>
           </div>
@@ -378,15 +468,33 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
               </div>
             </div>
             <div className="sm:col-span-3 flex items-end">
-              <Button type="submit" variant="primary" fullWidth>
-                Adicionar
+              <Button
+                type="submit"
+                variant={justAddedSingle ? 'success' : 'primary'}
+                fullWidth
+                disabled={isBusy('add-single')}
+                leftIcon={
+                  <IconSwap iconKey={justAddedSingle ? 'added' : 'add'}>
+                    {justAddedSingle ? (
+                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <UserPlus className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </IconSwap>
+                }
+              >
+                {justAddedSingle ? 'Adicionado!' : 'Adicionar'}
               </Button>
             </div>
           </div>
         </form>
 
-        {/* Bulk Paste Accordion */}
-        {isBulkOpen && (
+        {/* Bulk Paste Smooth Collapsible Panel */}
+        <CollapsibleSection
+          id="participant-bulk-panel"
+          isOpen={isBulkOpen}
+          ariaLabel="Colar Lista de Participantes"
+        >
           <div className="pt-3 border-t border-gio-border space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs text-gio-text-secondary">
               <label htmlFor="participant-bulk-textarea" className="font-semibold text-gio-text-primary">
@@ -412,17 +520,22 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
               </button>
               <button
                 type="button"
+                disabled={isBusy('add-bulk')}
                 onClick={handleBulkSubmit}
-                className="min-h-[44px] px-4 py-2 bg-gio-primary hover:bg-gio-primary-hover text-white font-bold text-xs rounded-[var(--gio-radius-sm)] gio-transition cursor-pointer"
+                className="min-h-[44px] px-4 py-2 bg-gio-primary hover:bg-gio-primary-hover disabled:opacity-50 text-white font-bold text-xs rounded-[var(--gio-radius-sm)] gio-transition cursor-pointer"
               >
                 Processar e Adicionar
               </button>
             </div>
           </div>
-        )}
+        </CollapsibleSection>
 
-        {/* Dedicated CSV Import Panel */}
-        {isCsvImportOpen && (
+        {/* Dedicated CSV Import Smooth Collapsible Panel */}
+        <CollapsibleSection
+          id="participant-csv-panel"
+          isOpen={isCsvImportOpen}
+          ariaLabel="Importar Participantes via CSV"
+        >
           <div className="pt-4 border-t border-gio-border space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -438,10 +551,17 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
               </div>
               <button
                 type="button"
+                disabled={isBusy('download-sample-csv')}
                 onClick={handleDownloadSampleCsv}
-                className="min-h-[40px] px-3 py-1.5 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep border border-gio-border hover:border-[#7CA0FF]/50 text-xs font-semibold text-[#7CA0FF] hover:text-white flex items-center gap-1.5 gio-transition cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep border border-gio-border hover:border-[#00A9FF]/50 text-xs font-semibold text-[#00A9FF] hover:text-white flex items-center gap-1.5 gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
               >
-                <Download className="w-3.5 h-3.5" />
+                <IconSwap iconKey={justDownloadedSample ? 'downloaded' : 'download'}>
+                  {justDownloadedSample ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#20C997]" aria-hidden="true" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                </IconSwap>
                 <span>Baixar modelo .CSV</span>
               </button>
             </div>
@@ -514,7 +634,7 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
                       id="csv-name-column-select"
                       value={csvResult.nameColIdx}
                       onChange={(e) => setCsvNameColIdx(Number(e.target.value))}
-                      className="w-full min-h-[40px] bg-gio-surface border border-gio-border-strong rounded-[var(--gio-radius-sm)] px-2.5 py-1.5 text-xs text-gio-text-primary focus:outline-none focus:border-gio-primary cursor-pointer"
+                      className="w-full min-h-[44px] bg-gio-surface border border-gio-border-strong rounded-[var(--gio-radius-sm)] px-3 py-2 text-xs text-gio-text-primary focus:outline-none focus:border-gio-primary cursor-pointer"
                     >
                       {csvResult.headers.map((header, idx) => (
                         <option key={idx} value={idx} className="bg-gio-surface text-gio-text-primary">
@@ -535,7 +655,7 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
                       id="csv-coins-column-select"
                       value={csvResult.coinsColIdx}
                       onChange={(e) => setCsvCoinsColIdx(Number(e.target.value))}
-                      className="w-full min-h-[40px] bg-gio-surface border border-gio-border-strong rounded-[var(--gio-radius-sm)] px-2.5 py-1.5 text-xs text-gio-text-primary focus:outline-none focus:border-gio-primary cursor-pointer"
+                      className="w-full min-h-[44px] bg-gio-surface border border-gio-border-strong rounded-[var(--gio-radius-sm)] px-3 py-2 text-xs text-gio-text-primary focus:outline-none focus:border-gio-primary cursor-pointer"
                     >
                       {csvResult.headers.map((header, idx) => (
                         <option key={idx} value={idx} className="bg-gio-surface text-gio-text-primary">
@@ -726,7 +846,7 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
               </div>
             )}
           </div>
-        )}
+        </CollapsibleSection>
 
         {/* Feedback Alert Bar */}
         {feedbackMsg && (
@@ -834,115 +954,240 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
             Nenhum participante encontrado com o termo &quot;{filterQuery}&quot;.
           </div>
         ) : (
-          <div className="space-y-2.5 max-h-[520px] overflow-y-auto overscroll-contain pr-1">
-            {filteredAllocations.map((alloc) => {
-              const p = alloc.participant;
-              const hasWon = wonIds.has(p.id);
-              const neededNext = settings.rate - alloc.remainderCoins;
+          <div className="space-y-3">
+            <div
+              data-participant-list="true"
+              className="space-y-2.5 max-h-[520px] overflow-y-auto overscroll-contain pr-1"
+            >
+              {progressiveSlice.visibleItems.map((alloc) => {
+                const p = alloc.participant;
+                const hasWon = wonIds.has(p.id);
+                const neededNext = settings.rate - alloc.remainderCoins;
+                const isDetailsOpen = Boolean(expandedParticipantIds[p.id]);
+                const detailPanelId = `participant-details-${p.id}`;
+                const formattedRanges = isDetailsOpen ? formatTicketRanges(alloc.tickets, 10) : null;
 
-              return (
-                <div
-                  key={p.id}
-                  className={`p-3.5 rounded-[var(--gio-radius-lg)] border gio-transition ${
-                    hasWon
-                      ? 'bg-[var(--gio-primary-soft)] border-[var(--gio-primary-border)]'
-                      : 'bg-gio-bg-deep/80 border-gio-border hover:border-gio-border-strong'
-                  }`}
-                >
-                  <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2 min-w-[140px] flex-1">
-                      <span title={p.name} className="font-bold text-sm text-gio-text-primary truncate">
-                        {p.name}
-                      </span>
-                      {hasWon && <Badge variant="active" className="shrink-0">Já Ganhou</Badge>}
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0 ml-auto">
-                      <div className="flex items-center gap-1 bg-gio-surface border border-gio-border rounded-[var(--gio-radius-sm)] px-2 py-1">
-                        <label
-                          htmlFor={`participant-coins-${p.id}`}
-                          className="text-xs text-gio-text-secondary font-medium"
-                        >
-                          Moedas:
-                        </label>
-                        <input
-                          id={`participant-coins-${p.id}`}
-                          aria-label={`Moedas de ${p.name}`}
-                          type="number"
-                          inputMode="numeric"
-                          min="0"
-                          step="1"
-                          value={p.coins}
-                          onChange={(e) => {
-                            const val = parseInt(e.target.value, 10);
-                            onUpdateCoins(p.id, isNaN(val) || val < 0 ? 0 : val);
-                          }}
-                          className="w-16 bg-gio-bg-deep border border-white/[0.1] rounded-md px-1.5 py-0.5 text-xs text-right text-gio-text-primary font-semibold focus:outline-none focus:border-[#3B82F6] tabular-nums"
-                        />
+                return (
+                  <div
+                    key={p.id}
+                    data-participant-row="true"
+                    className={`p-3.5 rounded-[var(--gio-radius-lg)] border gio-transition [content-visibility:auto] [contain-intrinsic-size:auto_112px] ${
+                      hasWon
+                        ? 'bg-[var(--gio-primary-soft)] border-[var(--gio-primary-border)]'
+                        : 'bg-gio-bg-deep/80 border-gio-border hover:border-gio-border-strong'
+                    }`}
+                  >
+                    <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2 min-w-[140px] flex-1">
+                        <span title={p.name} className="font-bold text-sm text-gio-text-primary truncate">
+                          {p.name}
+                        </span>
+                        {hasWon && <Badge variant="active" className="shrink-0">Já Ganhou</Badge>}
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => onRemoveParticipant(p.id)}
-                        title={`Remover ${p.name}`}
-                        aria-label={`Remover participante ${p.name}`}
-                        className="min-w-[38px] min-h-[38px] flex items-center justify-center text-gio-text-muted hover:text-rose-400 hover:bg-rose-500/15 active:scale-[0.96] rounded-lg gio-transition cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0 ml-auto">
+                        <div className="flex items-center gap-1.5 min-h-[44px] bg-gio-surface border border-gio-border rounded-[var(--gio-radius-sm)] px-2.5 py-1">
+                          <label
+                            htmlFor={`participant-coins-${p.id}`}
+                            className="text-xs text-gio-text-secondary font-medium"
+                          >
+                            Moedas:
+                          </label>
+                          <input
+                            id={`participant-coins-${p.id}`}
+                            aria-label={`Moedas de ${p.name}`}
+                            type="number"
+                            inputMode="numeric"
+                            min="0"
+                            step="1"
+                            value={p.coins}
+                            onChange={(e) => {
+                              const val = parseInt(e.target.value, 10);
+                              onUpdateCoins(p.id, isNaN(val) || val < 0 ? 0 : val);
+                            }}
+                            className="w-16 min-h-[34px] bg-gio-bg-deep border border-white/[0.12] rounded-md px-2 py-1 text-xs text-right text-gio-text-primary font-semibold focus:outline-none focus:border-[#00A9FF] tabular-nums"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleParticipantDetails(p.id)}
+                          aria-expanded={isDetailsOpen}
+                          aria-controls={detailPanelId}
+                          aria-label={`${isDetailsOpen ? fb.detailsCollapse : fb.detailsExpand}: ${p.name}`}
+                          title={isDetailsOpen ? fb.detailsCollapse : fb.detailsExpand}
+                          className="min-w-[44px] min-h-[44px] flex items-center justify-center text-gio-text-secondary hover:text-white hover:bg-white/[0.08] active:scale-[0.96] rounded-xl gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
+                        >
+                          <ChevronDown
+                            className={`w-4 h-4 transition-transform duration-200 ${isDetailsOpen ? 'rotate-180' : ''}`}
+                            aria-hidden="true"
+                          />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onRemoveParticipant(p.id);
+                            toast.info(fb.participantRemoved(p.name));
+                          }}
+                          title={`Remover ${p.name}`}
+                          aria-label={`Remover participante ${p.name}`}
+                          className="min-w-[44px] min-h-[44px] flex items-center justify-center text-gio-text-muted hover:text-rose-400 hover:bg-rose-500/15 active:scale-[0.96] rounded-xl gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+                        >
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="mt-2.5 pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <span className="text-gio-text-secondary">
-                        {alloc.assignedTickets === 0 ? (
-                          <span className="text-gio-text-muted">
-                            Sem bilhete ainda · Faltam <b>{neededNext}</b> moedas
-                          </span>
-                        ) : (
-                          <span>
-                            <b className="text-gio-text-primary">{alloc.assignedTickets}</b>{' '}
-                            {alloc.assignedTickets === 1 ? 'bilhete' : 'bilhetes'}:
-                          </span>
-                        )}
-                      </span>
-
-                      {alloc.tickets.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1">
-                          {alloc.tickets.slice(0, 10).map((num) => (
-                            <span
-                              key={num}
-                              className="bg-white/[0.06] border border-white/[0.1] text-gio-text-primary font-mono font-medium px-1.5 py-0.5 rounded-md text-[11px] tabular-nums"
-                            >
-                              #{num}
+                    <div className="mt-2.5 pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <span className="text-gio-text-secondary">
+                          {alloc.assignedTickets === 0 ? (
+                            <span className="text-gio-text-muted">
+                              Sem bilhete ainda · Faltam <b>{neededNext}</b> moedas
                             </span>
-                          ))}
-                          {alloc.tickets.length > 10 && (
-                            <span className="text-gio-text-muted text-[11px] font-medium">
-                              +{alloc.tickets.length - 10} mais
+                          ) : (
+                            <span>
+                              <b className="text-gio-text-primary">{alloc.assignedTickets}</b>{' '}
+                              {alloc.assignedTickets === 1 ? 'bilhete' : 'bilhetes'}:
                             </span>
                           )}
-                        </div>
-                      )}
+                        </span>
+
+                        {alloc.tickets.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1">
+                            {alloc.tickets.slice(0, 8).map((num) => (
+                              <span
+                                key={num}
+                                className="bg-white/[0.06] border border-white/[0.1] text-gio-text-primary font-mono font-medium px-1.5 py-0.5 rounded-md text-[11px] tabular-nums"
+                              >
+                                #{num}
+                              </span>
+                            ))}
+                            {alloc.tickets.length > 8 && (
+                              <button
+                                type="button"
+                                onClick={() => toggleParticipantDetails(p.id)}
+                                className="text-[#00A9FF] hover:text-white text-[11px] font-semibold underline underline-offset-2 cursor-pointer"
+                              >
+                                +{alloc.tickets.length - 8} mais
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="text-gio-text-secondary text-[11px] flex items-center gap-2 ml-auto">
+                        {alloc.assignedTickets > 0 && (
+                          <span className="text-[#60A5FA] font-medium tabular-nums">
+                            {alloc.winProbability}% de chance
+                          </span>
+                        )}
+                        {alloc.assignedTickets < alloc.wantedTickets && (
+                          <span className="text-rose-400 font-medium">
+                            (Faltaram {alloc.wantedTickets - alloc.assignedTickets} por limite de vagas)
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="text-gio-text-secondary text-[11px] flex items-center gap-2 ml-auto">
-                      {alloc.assignedTickets > 0 && (
-                        <span className="text-[#60A5FA] font-medium tabular-nums">
-                          {alloc.winProbability}% de chance
-                        </span>
-                      )}
-                      {alloc.assignedTickets < alloc.wantedTickets && (
-                        <span className="text-rose-400 font-medium">
-                          (Faltaram {alloc.wantedTickets - alloc.assignedTickets} por limite de vagas)
-                        </span>
-                      )}
-                    </div>
+                    {/* Smooth Expandable Details per Participant */}
+                    <CollapsibleSection
+                      id={detailPanelId}
+                      isOpen={isDetailsOpen}
+                      ariaLabel={`${fb.detailsExpand}: ${p.name}`}
+                    >
+                      <div className="mt-2.5 pt-2.5 border-t border-white/[0.07] space-y-2 text-[11px] text-gio-text-secondary">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          <div className="p-2 rounded-lg bg-gio-surface border border-white/[0.06]">
+                            <span className="block text-[10px] uppercase tracking-wider text-gio-text-muted">
+                              Moedas / Taxa
+                            </span>
+                            <span className="font-mono font-semibold text-gio-text-primary tabular-nums">
+                              {p.coins.toLocaleString('pt-BR')} ({settings.rate}/bilhete)
+                            </span>
+                          </div>
+                          <div className="p-2 rounded-lg bg-gio-surface border border-white/[0.06]">
+                            <span className="block text-[10px] uppercase tracking-wider text-gio-text-muted">
+                              Sobra atual
+                            </span>
+                            <span className="font-mono font-semibold text-[#00A9FF] tabular-nums">
+                              {alloc.remainderCoins} · faltam {neededNext}
+                            </span>
+                          </div>
+                          <div className="p-2 rounded-lg bg-gio-surface border border-white/[0.06] col-span-2 sm:col-span-1">
+                            <span className="block text-[10px] uppercase tracking-wider text-gio-text-muted">
+                              Probabilidade
+                            </span>
+                            <span className="font-mono font-semibold text-[#20C997] tabular-nums">
+                              {alloc.winProbability}% ({alloc.assignedTickets} bilhetes)
+                            </span>
+                          </div>
+                        </div>
+
+                        {formattedRanges && formattedRanges.ranges.length > 0 && (
+                          <div className="space-y-1">
+                            <span className="text-[10px] uppercase tracking-wider text-gio-text-muted font-semibold">
+                              {fb.ticketRangesLabel}
+                            </span>
+                            <div className="flex flex-wrap gap-1">
+                              {formattedRanges.ranges.map((range) => (
+                                <span
+                                  key={range}
+                                  className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.1] font-mono text-[11px] text-[#D6E4FA] tabular-nums"
+                                >
+                                  {range}
+                                </span>
+                              ))}
+                              {formattedRanges.overflowCount > 0 && (
+                                <span className="text-gio-text-muted font-mono text-[11px] px-1.5 py-0.5">
+                                  +{formattedRanges.overflowCount} faixas
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </CollapsibleSection>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
+
+            {/* Progressive Pagination Controls for Large Lists (up to 10,000 participants) */}
+            {progressiveSlice.totalCount > DEFAULT_PARTICIPANT_BATCH_SIZE && (
+              <div
+                data-progressive-pagination="true"
+                className="pt-2.5 border-t border-white/[0.07] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+              >
+                <span className="text-gio-text-muted tabular-nums">
+                  {fb.showingCountSummary(progressiveSlice.visibleCount, progressiveSlice.totalCount)}
+                </span>
+
+                {progressiveSlice.hasMore && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      data-action="load-more-participants"
+                      onClick={() => setVisibleCount(progressiveSlice.nextVisibleCount)}
+                      className="min-h-[44px] px-3.5 rounded-[var(--gio-radius-sm)] bg-gio-surface-elevated hover:bg-gio-surface-interactive border border-gio-border-strong text-gio-text-primary font-semibold text-xs gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
+                    >
+                      {fb.showMoreParticipants(progressiveSlice.nextBatchSize, progressiveSlice.remainingCount)}
+                    </button>
+                    {progressiveSlice.remainingCount <= 500 && (
+                      <button
+                        type="button"
+                        data-action="show-all-participants"
+                        onClick={() => setVisibleCount(progressiveSlice.totalCount)}
+                        className="min-h-[44px] px-3 rounded-[var(--gio-radius-sm)] bg-gio-bg-deep hover:bg-gio-surface border border-gio-border text-gio-text-secondary hover:text-white font-semibold text-xs gio-transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A9FF]"
+                      >
+                        {fb.showAllParticipants(progressiveSlice.totalCount)}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -951,7 +1196,7 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
             <span className="text-xs text-gio-text-muted">
               Total de moedas acumuladas:{' '}
               <b className="text-gio-text-primary font-semibold tabular-nums">
-                {participants.reduce((acc, p) => acc + p.coins, 0).toLocaleString('pt-BR')}
+                {totalAccumulatedCoins.toLocaleString('pt-BR')}
               </b>
             </span>
 
@@ -963,7 +1208,7 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = React.memo(
                   onClick={() => {
                     onClearAll();
                     setIsConfirmingClear(false);
-                    showFeedback('Todos os participantes foram removidos.');
+                    showFeedback(fb.participantsCleared);
                   }}
                   className="min-h-[44px] px-3.5 py-2 text-xs font-bold bg-gio-danger hover:bg-rose-600 text-white rounded-[var(--gio-radius-sm)] gio-transition cursor-pointer"
                 >

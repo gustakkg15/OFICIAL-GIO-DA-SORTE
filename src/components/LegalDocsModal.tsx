@@ -18,6 +18,7 @@ export interface LegalDocsModalProps {
   onClose: () => void;
   initialTab?: LegalTabId;
   onOpenCookieSettings?: () => void;
+  zIndexClass?: string;
 }
 
 const LEGAL_TABS: { id: LegalTabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -33,6 +34,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
   onClose,
   initialTab = 'privacy',
   onOpenCookieSettings,
+  zIndexClass,
 }) => {
   const [activeTab, setActiveTab] = useState<LegalTabId>(initialTab);
 
@@ -50,6 +52,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
       subtitle="Documentação LGPD/GDPR, Termos de Uso, Política de Cookies, Reembolso e Licenças"
       icon={<ShieldCheck className="w-5 h-5" />}
       maxWidth="4xl"
+      zIndexClass={zIndexClass}
     >
       <div className="space-y-5">
         {/* Sub-navigation tabs */}
@@ -68,7 +71,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 gio-transition cursor-pointer ${
+                className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 gio-transition cursor-pointer ${
                   active
                     ? 'gio-btn-nav-active text-white'
                     : 'text-gio-text-secondary hover:text-white hover:bg-white/[0.04]'

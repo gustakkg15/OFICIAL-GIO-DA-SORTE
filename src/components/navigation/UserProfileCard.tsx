@@ -12,6 +12,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { MaskedRevealImage } from '../ui/motion';
 
 export interface UserProfileCardProps {
   currentUser: FirebaseUser | null;
@@ -53,7 +54,13 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({
     : syncStatus === 'saving'
       ? {
           label: t.common.savingChanges,
-          icon: <Loader2 className="w-3.5 h-3.5 text-[#7CA0FF] animate-spin shrink-0" aria-hidden="true" />,
+          icon: (
+            <Loader2
+              data-functional-spinner="true"
+              className="w-3.5 h-3.5 text-[#7CA0FF] animate-spin shrink-0"
+              aria-hidden="true"
+            />
+          ),
           tone: 'text-[#93B4FF] bg-[#0131CD]/20 border-[#0131CD]/45',
         }
       : syncStatus === 'offline'
@@ -85,12 +92,14 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({
             className="w-11 h-11 rounded-xl bg-gio-surface-elevated border border-gio-border-strong text-[#7CA0FF] font-display font-bold text-xs flex items-center justify-center hover:bg-gio-primary hover:text-white hover:border-[#0131CD] active:scale-[0.95] gio-transition cursor-pointer overflow-hidden"
           >
             {currentUser?.photoURL && !avatarFailed ? (
-              <img
+              <MaskedRevealImage
                 src={currentUser.photoURL}
                 alt={displayName}
                 referrerPolicy="no-referrer"
                 onError={() => setAvatarFailed(true)}
+                containerClassName="w-full h-full"
                 className="w-full h-full object-cover"
+                fallback={<span>{initials}</span>}
               />
             ) : (
               <span>{currentUser ? initials : <LogIn className="w-4 h-4" />}</span>
@@ -138,12 +147,14 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({
             <div className="relative w-9 h-9 rounded-lg bg-gio-surface-elevated text-gio-text-primary font-display font-bold text-xs flex items-center justify-center shrink-0 border border-white/[0.12]">
               <div className="w-full h-full rounded-lg overflow-hidden flex items-center justify-center">
                 {currentUser.photoURL && !avatarFailed ? (
-                  <img
+                  <MaskedRevealImage
                     src={currentUser.photoURL}
                     alt={displayName}
                     referrerPolicy="no-referrer"
                     onError={() => setAvatarFailed(true)}
+                    containerClassName="w-full h-full"
                     className="w-full h-full object-cover"
+                    fallback={<span>{initials}</span>}
                   />
                 ) : (
                   <span>{initials}</span>
@@ -195,14 +206,14 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({
             <button
               type="button"
               onClick={onOpenAccount}
-              className="min-h-[34px] px-2.5 py-1 rounded-lg bg-gio-surface-elevated hover:bg-gio-surface-interactive border border-white/[0.1] text-gio-text-primary text-[11px] font-semibold active:scale-[0.98] gio-transition cursor-pointer truncate"
+              className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-gio-surface-elevated hover:bg-gio-surface-interactive border border-white/[0.1] text-gio-text-primary text-[11px] font-semibold active:scale-[0.98] gio-transition cursor-pointer truncate"
             >
               {t.nav.manageAccount}
             </button>
             <button
               type="button"
               onClick={onRequestSignOut}
-              className="min-h-[34px] px-2.5 py-1 rounded-lg bg-gio-surface-elevated hover:bg-rose-500/15 border border-white/[0.1] hover:border-rose-500/35 text-gio-text-secondary hover:text-rose-300 text-[11px] font-semibold active:scale-[0.98] flex items-center justify-center gap-1 gio-transition cursor-pointer"
+              className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-gio-surface-elevated hover:bg-rose-500/15 border border-white/[0.1] hover:border-rose-500/35 text-gio-text-secondary hover:text-rose-300 text-[11px] font-semibold active:scale-[0.98] flex items-center justify-center gap-1 gio-transition cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{t.nav.signOut}</span>
@@ -224,7 +235,7 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({
           <button
             type="button"
             onClick={onOpenAccount}
-            className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] border border-white/[0.12] text-white text-xs font-semibold active:scale-[0.985] flex items-center justify-center gap-2 gio-transition cursor-pointer"
+            className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[#0866F5] hover:bg-[#0131CD] border border-[#00A9FF]/35 text-white text-xs font-semibold active:scale-[0.985] flex items-center justify-center gap-2 gio-transition cursor-pointer shadow-[var(--gio-shadow-primary)]"
           >
             <LogIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>{t.nav.connectCloud}</span>
